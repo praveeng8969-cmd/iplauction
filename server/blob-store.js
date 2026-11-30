@@ -1,4 +1,4 @@
-import { get, put, BlobPreconditionFailedError, BlobError } from '@vercel/blob';
+import { get, head, put, BlobPreconditionFailedError, BlobError } from '@vercel/blob';
 
 export function blobStore(token) {
   const pathname = code => 'rooms/' + code + '.json';
@@ -6,7 +6,7 @@ export function blobStore(token) {
   return {
     async create(code,room) {
       try {
-        await put(pathname(code),JSON.stringify(room),{...options,contentType:'application/json',allowOverwrite:false});
+        await put(pathname(code),JSON.stringify(room),{...options,contentType:'application/octet-stream',allowOverwrite:false});
         return true;
       } catch (error) {
         if (error instanceof BlobPreconditionFailedError || (error instanceof BlobError && /already exists/i.test(error.message))) return false;
@@ -14,16 +14,25 @@ export function blobStore(token) {
       }
     },
     async load(code) {
-      const result = await get(pathname(code),{...options,useCache:false});
+      const path = pathname(code);
+      const result = await get(path,{...options,useCache:false,headers:{'accept-encoding':'identity'}});
       if (!result || result.statusCode === 404) return null;
       if (result.statusCode !== 200) throw new Error('Could not read room');
       const room = await new Response(result.stream).json();
-      return {room,version:room.revision,etag:result.blob.etag};
+      let etag = result.blob.etag;
+      if (etag.startsWith('W/') || result.headers.get('content-encoding')) {
+        // HTTP compression can change the response ETag. Confirm it still represents
+        // the current object before using the storage ETag for a conditional write.
+        const metadata = await head(path,{token});
+        const identity = value => value.replace(/^W\//,'').replace(/-(br|gzip|deflate|zstd)"$/,'"');
+        if (identity(etag) === identity(metadata.etag)) etag = metadata.etag;
+      }
+      return {room,version:room.revision,etag};
     },
     async save(code,room,record) {
       if (!record.etag) throw new Error('Room version unavailable');
       try {
-        await put(pathname(code),JSON.stringify(room),{...options,contentType:'application/json',allowOverwrite:true,ifMatch:record.etag});
+        await put(pathname(code),JSON.stringify(room),{...options,contentType:'application/octet-stream',allowOverwrite:true,ifMatch:record.etag});
         return true;
       } catch (error) {
         if (error instanceof BlobPreconditionFailedError) return false;

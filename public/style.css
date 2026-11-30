@@ -336,3 +336,30 @@ dialog { max-height: min(90dvh, 720px); overflow-y: auto; }
   .activity .panel-head { display: none; }
   .activity .tabs { margin-top: 5px; }
 }
+/* Reserve separate room for the stage and tables so labels never cover the bidding display. */
+.hall { display: grid; grid-template-rows: auto minmax(0,1fr); align-content: start; padding: 35px 5% 22px; }
+.stage, .hall.seated .stage { position: relative; inset: auto; transform: none; justify-self: center; width: min(68%,465px); }
+.tables, .hall:has(.lobby-stage) .tables { position: static; align-content: center; grid-template-rows: repeat(2,minmax(0,1fr)); gap: 8px; min-height: 0; padding-top: 7px; }
+.team-seat { position: relative; inset: auto; align-self: end; margin-inline: auto; width: min(100%,620px); }
+@media (max-width: 480px) {
+  .hall { padding: 31px 3% 18px; }
+  .stage, .hall.seated .stage { width: min(91%,450px); }
+}
+@media (max-height: 630px) {
+  .hall { padding-bottom: 8px; }
+  .stage-board { padding-top: 5px; }
+  .stage-board h2 { margin: 3px 0; }
+  .price-row { margin-top: 5px; padding-block: 5px; }
+  .tables { gap: 4px; padding-top: 3px; }
+}
+@media (max-height: 460px) and (orientation: landscape) {
+  .top-inner { height: 44px; }
+  .intro { padding-block: 4px; }
+  .hall { grid-template-columns: minmax(0,0.9fr) minmax(0,1.1fr); grid-template-rows: minmax(0,1fr); gap: 9px; align-items: center; padding: 28px 9px 6px; }
+  .stage, .hall.seated .stage { width: 100%; }
+  .table-pin { height: clamp(27px,8dvh,42px); }
+  .table-name { display: none; }
+  .table-pin .crest { height: 95%; min-height: 0; }
+  .room-bar { gap: 4px; padding: 3px 6px; margin-bottom: 4px; }
+  .room-bar button { min-height: 27px; padding: 2px 5px; }
+}
