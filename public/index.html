@@ -3,16 +3,21 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover,interactive-widget=resizes-content">
-<meta name="theme-color" content="#0b111b">
+<meta name="theme-color" content="#0b1017">
 <meta name="description" content="Take a franchise seat and bid for cricketers in an interactive auction hall.">
 <title>The Auction Floor</title>
 <link rel="stylesheet" href="./style.css">
+<link rel="stylesheet" href="./interface.css">
 <script type="module" src="./app.js"></script>
 </head>
 <body>
 <header class="topbar">
   <div class="container top-inner">
-    <div class="wordmark"><span class="logo" aria-hidden="true"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"><path d="m14 7 3 3M8 13l3 3m-2-2 5-5m-7 2 6-6 3 3-6 6zm6 6 6-6-3-3-6 6zm-1-3 7 7M3 21h9"/></svg></span><span>The Auction Floor<small>CRICKET DRAFT</small></span></div>
+    <div class="wordmark"><span class="logo" aria-hidden="true"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"><path d="m14 7 3 3M8 13l3 3m-2-2 5-5m-7 2 6-6 3 3-6 6zm6 6 6-6-3-3-6 6zm-1-3 7 7M3 21h9"/></svg></span><span>The Auction Floor</span></div>
+    <section id="room-bar" class="room-bar" aria-label="Online room controls" hidden>
+      <div class="room-bar-info"><strong id="room-code-view" aria-label="Room code"></strong><span id="room-seats"></span></div>
+      <div class="room-bar-options"><button id="share-room" class="secondary" aria-haspopup="dialog">Invite</button><button class="primary" id="host-action" hidden></button><button class="secondary" id="finish-auction" hidden>Finish</button></div>
+    </section>
     <nav class="top-actions" aria-label="Auction navigation">
       <button id="panel-toggle" type="button" class="secondary" aria-pressed="false" hidden>Players</button>
       <button id="chat-open" type="button" class="secondary" aria-pressed="false" hidden><span id="chat-label">Chat</span><span id="chat-open-unread" class="unread-dot" aria-label="Unread messages" hidden></span></button>
@@ -32,11 +37,16 @@
 </header>
 <main class="room-home" id="room-home" aria-labelledby="home-title">
   <div class="home-grid container">
-    <section class="home-art"><div><h1 id="home-title">IPL Auction</h1><p>Pick a franchise, bid with friends, and build your playing XI.</p></div></section>
+    <section class="home-art">
+      <div class="home-intro">
+        <h1 id="home-title">IPL Auction</h1>
+        <p>Take a franchise seat, bid with friends, and build your playing XI.</p>
+      </div>
+    </section>
     <section class="home-card" aria-labelledby="rooms-title">
   <h2 id="rooms-title">Create or join a room</h2>
   <div class="room-status" id="room-status" role="status"></div>
-  <p class="room-rules">2–10 players · One franchise per person</p>
+  <p class="room-rules">Private rooms for 2–10 players</p>
   <div id="room-guest">
     <div class="tabs room-tabs"><button id="create-tab" aria-pressed="true">Create room</button><button id="join-tab" aria-pressed="false">Join room</button></div>
     <form id="room-lookup" class="room-lookup" hidden>
@@ -55,20 +65,18 @@
 </main>
 
 <main class="container" id="auction-shell" hidden>
-  <section id="room-bar" class="room-bar" aria-label="Online room controls" hidden>
-    <div class="room-bar-info"><strong id="room-code-view" aria-label="Room code"></strong><span id="room-seats"></span></div>
-    <div class="room-bar-options"><button id="share-room" class="secondary" aria-haspopup="dialog">Invite</button><button class="primary" id="host-action" hidden></button><button class="secondary" id="finish-auction" hidden>Finish</button></div>
-  </section>
   <div class="arena">
     <section class="hall" id="hall" aria-label="Interactive auction hall">
       <div class="scene"></div><div class="veil"></div>
-      <div class="scene-header"><span id="view-label">MAIN AUCTION FLOOR</span><span class="live" id="live"></span></div>
+      <div class="scene-header"><span id="view-label">Auction floor</span><span class="live" id="live"></span></div>
       <div class="stage" id="stage"></div>
-      <div id="tables" class="tables"></div>
-
+      <section class="seating" aria-labelledby="seating-title">
+        <h3 id="seating-title">Franchise tables</h3>
+        <div id="tables" class="tables"></div>
+      </section>
     </section>
     <aside class="activity" aria-label="Auction information">
-      <div class="panel-head"><span class="panel-symbol" id="activity-icon" aria-hidden="true"></span><h2>Room activity</h2></div>
+      <div class="panel-head"><h2>Room activity</h2></div>
       <div class="tabs" aria-label="Information view"><button id="feed-tab" aria-pressed="true">Auction</button><button id="pool-tab" aria-pressed="false">Upcoming</button><button id="squad-tab" aria-pressed="false">Squad</button><button id="chat-tab" aria-pressed="false" hidden>Chat<span id="unread" hidden></span></button></div>
       <div id="report-tools" class="report-tools"><label for="report-view" class="sr-only">Auction report</label><select id="report-view"><option value="overview">Live feed & awards</option><option value="sold">Sold players</option><option value="unsold">Unsold players</option><option value="teams">Team balances</option></select></div>
       <div id="pool-tools" class="pool-tools" hidden><label for="player-search" class="sr-only">Search players</label><input id="player-search" type="search" placeholder="Search name, country, set" autocomplete="off"><label for="player-role" class="sr-only">Slot category</label><select id="player-role"><option value="">All categories</option></select><label for="player-set" class="sr-only">Auction set</label><select id="player-set"><option value="">All sets</option></select></div>

@@ -10,7 +10,6 @@ const icons = {
   gavel,
   trophy: '<path d="M7 3h10v6a5 5 0 0 1-10 0V3ZM7 5H3v2a4 4 0 0 0 4 4m10-6h4v2a4 4 0 0 1-4 4m-5 3v5m-5 2h10l-1-2H8z"/>',
   medal: '<path d="m4 3 4 8m0-8 4 7m8-7-4 8m0-8-4 7m6 7a6 6 0 1 1-12 0 6 6 0 0 1 12 0Z"/><path d="m12 14 .8 1.7 1.9.2-1.4 1.3.4 1.8-1.7-.9-1.7.9.4-1.8-1.4-1.3 1.9-.2z"/>',
-  activity: '<path d="M3 12h4l2-5 4 10 2-5h6"/>'
 };
 function icon(name) {
   return '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">' + icons[name] + '</svg>';
@@ -102,44 +101,52 @@ function sound(kind) {
   tone.stop(time + .22);
 }
 
-function speech() {
-  const team = teamById[room.lead];
-  if (room.status === 'finished') return 'The auction is closed.';
-  if (room.status === 'waiting') return 'The host starts the auction when the tables are ready.';
-  if (room.status === 'paused') return 'The host has paused the auction.';
-  if (room.status === 'result') return team ? 'Sold to ' + team[1] + ' for ' + format(room.price) + '!' : 'The player goes unsold.';
-  if (!live) return 'Raise your paddle to open the bidding.';
-  if (team) return format(room.price) + ' from ' + team[1] + '. Any advance?';
-  return 'Opening at ' + format(lotBase(room)) + '. Any bids?';
-}
-
 function renderStage() {
-  if (room.status === 'waiting') {
-    $('live').textContent = 'ROOM LOBBY';
-    $('stage').innerHTML = '<div class="stage-board lobby-stage"><div class="stage-set">AUCTION LOBBY</div>' +
-      '<h2>Take your seats</h2><div class="player-meta">' + Object.keys(room.seats).length +
-      ' of ' + teams.length + ' franchises seated</div></div><div class="auctioneer">' + icon('gavel') + ' ' + speech() + '</div>';
+  const status = room.status;
+  const liveBid = live && status === 'bidding';
+  const copy = {waiting:'Lobby',finished:'Complete',result:'Lot closed',paused:'Paused',bidding:liveBid ? 'Live bidding' : 'Ready'};
+  const indicator = $('live');
+  indicator.dataset.state = liveBid ? 'live' : status;
+  indicator.textContent = copy[status];
+
+  if (status === 'waiting') {
+    const seats = Object.keys(room.seats).length;
+    $('stage').innerHTML = '<div class="stage-board lobby-stage"><h2>Auction lobby</h2>' +
+      '<p class="player-meta">' + seats + ' of ' + teams.length + ' franchises seated</p>' +
+      '<p class="stage-note">' + (seats < 2 ? 'Invite one more manager to start bidding.' :
+        'Bidding begins when the host starts the auction.') + '</p></div>';
     return;
   }
-  const revealed = playerAt(room);
-  const [name,country,role,,,set] = revealed ?? ['Mystery player','','','','','Mystery'];
-  const base = lotBase(room);
-  const sale = room.status === 'result' && room.lead ? teamById[room.lead] : null;
-  const saleBanner = sale ? '<div class="sale-banner" role="status" ' + color(sale) + '>' + crest(sale) +
-    '<div><small>SOLD TO</small><strong>' + sale[1] + '</strong></div><b>' + format(room.price) + '</b></div>' : '';
-  const finished = room.status === 'finished';
-  const leadLabel = room.status === 'result' ? (room.lead ? 'SOLD FOR' : 'RESULT') : 'CURRENT BID';
-  const lead = room.lead ? format(room.price) : (room.status === 'result' ? 'Unsold' : '—');
-  $('live').innerHTML = live && room.status === 'bidding' ? '<i></i> BIDDING LIVE' : finished ? 'COMPLETE' : room.status === 'result' ? 'LOT CLOSED' : room.status === 'paused' ? 'PAUSED' : 'READY TO BID';
-  $('stage').innerHTML = '<div class="stage-board"><div class="stage-set">' +
-    (finished ? 'FINAL RESULTS' : 'LOT ' + String(room.lot + 1).padStart(2,'0') + ' / ' + lotCount(room) + ' · ' + set.toUpperCase() + (revealed?.[7] ? ' · ' + playerCategory(revealed).toUpperCase() : '')) +
-    '</div><h2>' + (finished ? 'Auction complete' : name) + '</h2><div class="player-meta">' +
-    (finished ? room.results.filter(result => result.team).length + ' players sold across the hall' : revealed ? country + ' · ' + role + (revealed[8] ? ' · Prev. ' + revealed[8] : '') : 'Revealed when this lot closes') +
-    '</div>' + (revealed?.[6] && !finished ? '<div class="stage-stat">' + statSummary(revealed) + ' · ' + playerRating(revealed).toFixed(1) + '/10</div>' : '') +
-    (finished ? '<div class="price-row"><div></div>' + stat('YOUR SQUAD',roster(room,myId).length + ' players') + '<div></div></div>' :
-      '<div class="price-row">' + stat('BASE PRICE',format(base)) + '<div class="lead-price"><span>' + leadLabel + '</span><strong>' + lead + '</strong></div><div><span>TIME LEFT</span><strong id="clock"></strong></div></div>') +
-    '<div class="timer-bar"><span id="timer"></span></div></div>' +
-    (saleBanner || '<div class="auctioneer">' + icon('gavel') + ' ' + speech() + '</div>');
+
+  const finished = status === 'finished';
+  if (finished) {
+    $('stage').innerHTML = '<div class="stage-board lobby-stage"><h2>Auction complete</h2>' +
+      '<p class="player-meta">' + room.results.filter(result => result.team).length + ' players sold</p>' +
+      '<p class="stage-note">Open Results to see the standings and every playing XI.</p></div>';
+    return;
+  }
+
+  const player = playerAt(room);
+  const [name,country,role,,,set] = player ?? ['Mystery player','','','','','Mystery'];
+  const base = format(lotBase(room));
+  const team = room.lead ? teamById[room.lead] : null;
+  const closed = status === 'result';
+  const meta = player ? [country,role,player[8] ? 'Prev. ' + player[8] : ''].filter(Boolean).join(' · ') :
+    'Revealed when this lot closes';
+  const lot = 'Lot ' + (room.lot + 1) + ' / ' + lotCount(room);
+  const category = [set,player?.[7] && playerCategory(player)].filter(Boolean).join(' · ');
+  const price = team ? format(room.price) : closed ? 'Unsold' : base;
+  const priceLabel = closed ? team ? 'Sold for' : 'Result' : team ? 'Current bid' : 'Opening bid';
+  const detail = team ? '<span class="price-team" ' + color(team) + '>' + crest(team) + team[1] + '</span>' :
+    '<span class="price-team">' + (closed ? 'No bids' : 'No bids yet') + '</span>';
+  const timerLabel = closed ? 'Lot status' : status === 'paused' ? 'Timer paused' : 'Time left';
+  $('stage').innerHTML = '<div class="stage-board"><div class="stage-set"><span>' + lot + '</span><span>' + category +
+    '</span></div><h2>' + name + '</h2><p class="player-meta">' + meta + '</p>' +
+    (player?.[6] ? '<div class="stage-stat">' + statSummary(player) + ' · ' + ratingLabel(player) + '</div>' : '') +
+    '<div class="price-row"><div class="lead-price"><span>' + priceLabel + '</span><strong>' + price +
+    '</strong>' + detail + '</div>' + stat('Base price',base) +
+    '<div class="stage-clock"><span>' + timerLabel + '</span><strong id="clock">' + (closed ? 'Closed' : '—') +
+    '</strong></div></div>' + (closed ? '' : '<div class="timer-bar"><span id="timer"></span></div>') + '</div>';
 }
 
 function renderClock() {
@@ -148,7 +155,10 @@ function renderClock() {
     room.status === 'bidding' ? live ? Math.max(0,room.deadline - Date.now() - clockOffset) : total : 0;
   const clock = $('clock');
   const label = remaining ? '0:' + String(Math.ceil(remaining / 1000)).padStart(2,'0') : '—';
-  if (clock && clock.textContent !== label) clock.textContent = label;
+  if (clock && room.status !== 'result') {
+    if (clock.textContent !== label) clock.textContent = label;
+    clock.classList.toggle('urgent',remaining > 0 && remaining <= 5000 && room.status === 'bidding');
+  }
   const timer = $('timer');
   if (!timer) return;
   timer.style.transform = 'scaleX(' + Math.min(1,remaining / total) + ')';
@@ -156,11 +166,10 @@ function renderClock() {
 }
 
 function renderTables() {
-  $('view-label').textContent = 'MAIN AUCTION FLOOR';
   const leading = room.status === 'bidding' ? room.lead : null;
   if (!$('tables').children.length) {
     $('tables').innerHTML = teams.map(team =>
-      '<button class="table-pin" data-team="' + team[0] + '" aria-label="' + team[1] + ' table" title="' + team[1] + '" ' +
+      '<button class="table-pin" data-team="' + team[0] + '" aria-haspopup="dialog" aria-label="' + team[1] + ' table" title="' + team[1] + '" ' +
       color(team) + '><span class="team-placard">' + crest(team) + '<span class="table-name">' + team[1] +
       '</span></span><span class="table-gavel" aria-hidden="true"></span><span class="you" hidden>YOU</span></button>').join('');
   }
@@ -578,10 +587,9 @@ function renderDock() {
   const count = roster(room,myId).length;
   const limit = squadLimit(room);
   const finished = room.status === 'finished';
-  $('my-table').innerHTML = crest(team) + '<div><small>YOUR TABLE</small><strong>' + team[1] + '</strong></div>';
+  $('my-table').innerHTML = crest(team) + '<div><small>Your franchise</small><strong>' + team[1] + '</strong></div>';
   $('my-table').style.setProperty('--team',team[2]);
-  $('my-stats').innerHTML = stat('PURSE',format(balance(room,myId))) + stat('SQUAD',count + ' / ' + limit) +
-    '<div class="leading-stat">' + stat('LEADING TABLE',room.lead && turn ? crest(teamById[room.lead],true) : '—') + '</div>';
+  $('my-stats').innerHTML = stat('Purse',format(balance(room,myId))) + stat('Squad',count + ' / ' + limit);
   $('pass').disabled = !turn || passed || room.lead === myId;
   $('pass').textContent = passed ? 'Passed' : 'Pass';
   $('bid').disabled = (!turn && !finished) || (turn && (passed || (room.lead !== myId && amount > balance(room,myId)) || count >= limit));
@@ -723,7 +731,6 @@ $('team-picker').onclick = event => {
 for (const button of document.querySelectorAll('dialog .close')) button.onclick = () => button.closest('dialog').close();
 $('start').onclick = () => { $('setup-dialog').close(); reset(); notify('Your new auction is ready.'); };
 $('restart').onclick = () => shared() ? online.open() : openSetup();
-$('activity-icon').innerHTML = icon('activity');
 $('sound').onclick = async () => {
   muted = !muted;
   if (!muted) {
