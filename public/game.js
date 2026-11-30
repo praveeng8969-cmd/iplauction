@@ -130,7 +130,7 @@ export function bid(room, team, amount, now) {
   if (amount > balance(room, team)) return 'Your remaining purse is too low.';
   room.lead = team;
   room.price = amount;
-  room.deadline = now + Math.round(lotDuration(room) * .75);
+  room.deadline += 5000;
   room.raised = [team];
   addEvent(room,{kind:'bid', team, price:amount, lot:room.lot});
 }

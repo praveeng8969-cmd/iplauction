@@ -22,7 +22,7 @@ Deploy through Vercel Functions. Set `ROOM_BRIDGE_URL`, `ROOM_BRIDGE_TOKEN`, and
 
 ## Auction timing
 
-Each accepted bid sets the countdown to 75% of the configured lot duration. For example, bidding in a 20-second room restarts the counter at 15 seconds. Repeated taps while a bid is being sent are combined.
+Each accepted bid adds five seconds to the time remaining. For example, a bid at eight seconds moves the countdown to thirteen seconds. Repeated taps while a bid is being sent are combined.
 
 ## Chat stickers
 

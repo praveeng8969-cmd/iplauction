@@ -153,7 +153,8 @@ function renderClock() {
   const remaining = room.status === 'paused' && room.pause?.phase === 'bidding' ? room.pause.remaining :
     room.status === 'bidding' ? live ? Math.max(0,room.deadline - Date.now() - clockOffset) : total : 0;
   const clock = $('clock');
-  const label = remaining ? '0:' + String(Math.ceil(remaining / 1000)).padStart(2,'0') : '—';
+  const seconds = Math.ceil(remaining / 1000);
+  const label = seconds ? Math.floor(seconds / 60) + ':' + String(seconds % 60).padStart(2,'0') : '—';
   if (clock && room.status !== 'result') {
     if (clock.textContent !== label) clock.textContent = label;
     clock.classList.toggle('urgent',remaining > 0 && remaining <= 5000 && room.status === 'bidding');
