@@ -3,7 +3,7 @@ import { localDatabase } from './database.mjs';
 import worker from '../dist/server/index.js';
 import { bid as placeBid, currentPool, lotCount, makeRoom, nextBid, playerAt, players, squadLimit, teams } from '../public/game.js';
 
-import { giphyIdFromLink } from '../public/stickers.js';
+import { featuredGifs, giphySearchResults } from '../public/gifs.js';
 import { bestXI, finalStandings, auctionHighlights, playerRating, iplMarketPrice } from '../public/scoring.js';
 
 const origin = 'http://localhost:4173';
@@ -119,13 +119,19 @@ assert.equal(clockRoom.deadline,30000);
 assert.equal(placeBid(clockRoom,'MUM',nextBid(clockRoom),originalDeadline-1500),undefined);
 assert.equal(clockRoom.deadline,originalDeadline-1500+15000);
 assert.match(placeBid(clockRoom,'CHE',nextBid(clockRoom),clockRoom.deadline),/closed/);
-assert.equal(giphyIdFromLink('https://giphy.com/gifs/celebrate-AbCdEf12345'),'AbCdEf12345');
-assert.equal(giphyIdFromLink('https://media3.giphy.com/media/AbCdEf12345/giphy.gif'),'AbCdEf12345');
-assert.equal(giphyIdFromLink('https://giphy.com.example/gifs/AbCdEf12345'),null);
+const [featured] = featuredGifs('kohli cricket');
+assert.ok(featured.id && featured.preview.endsWith('200w.webp'));
+assert.deepEqual(featuredGifs('no matching gif'),[]);
+const remotePreview = 'https://media1.giphy.com/media/' + featured.id + '/200w.webp?cid=test';
+assert.deepEqual(giphySearchResults([{id:featured.id,title:'Cricket',
+  images:{fixed_width:{webp:remotePreview}}}]),[{id:featured.id,title:'Cricket',preview:remotePreview}]);
+assert.deepEqual(giphySearchResults([{id:featured.id,images:{fixed_width:{url:'https://example.test/gif'}}}]),[]);
+assert.deepEqual(await (await call('/api/gifs')).json(),{apiKey:null});
+assert.deepEqual(await (await worker.fetch(new Request(origin+'/api/gifs'),{...env,GIPHY_WEB_API_KEY:'test-key'})).json(),{apiKey:'test-key'});
 const {room:gifRoom}=await (await call('/api/rooms',{cookie:host,data:{team:'CHE',name:'GIF host'}})).json();
-const gifResponse=await call('/api/rooms/'+gifRoom.code+'/chat',{cookie:host,data:{gif:'AbCdEf12345'}});
+const gifResponse=await call('/api/rooms/'+gifRoom.code+'/chat',{cookie:host,data:{gif:featured.id}});
 assert.equal(gifResponse.status,200);
-assert.equal((await gifResponse.json()).room.chat.at(-1).gif,'AbCdEf12345');
+assert.equal((await gifResponse.json()).room.chat.at(-1).gif,featured.id);
 assert.equal(auctionHighlights(room).highest.team,'CHE');
 assert.equal(auctionHighlights(room).best.team,'CHE');
 assert.equal(squadLimit(room),13);

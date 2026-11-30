@@ -70,6 +70,7 @@ async function route(request,env,serveStatic) {
   if (!path.startsWith('/api/')) {
     return method === 'GET' ? serveStatic(url) : json({error:'Method not allowed.'},405);
   }
+  if (method === 'GET' && path === '/api/gifs') return json({apiKey:env.giphyWebApiKey || null});
   if (!env.store || !env.sessionKey) return json({error:'The room service is unavailable.'},503);
   if (method === 'POST' && request.headers.get('Origin') !== url.origin) return json({error:'Invalid request origin.'},403);
   const user = await guest(request,env.sessionKey);

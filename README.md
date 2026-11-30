@@ -28,4 +28,4 @@ Each accepted bid sets the countdown to 75% of the configured lot duration. For 
 
 Room members can send reaction stickers or upload PNG, JPEG, GIF, or WebP stickers up to 512 KiB. Uploads are kept in private storage and served only to members of their room.
 
-Use Search GIPHY in the sticker tray, then paste the GIF link to send it to the room.
+Open **GIF** next to the chat message field to search the featured GIPHY reactions and send one with a tap. To enable full GIPHY search, set `GIPHY_WEB_API_KEY` to the application's GIPHY Web key in the deployment environment. This key is intentionally available to the browser because GIPHY requires direct client-side search. Chat stores the GIF ID so other room members see the animation inline.

@@ -76,13 +76,18 @@
       <div id="sticker-tray" class="sticker-tray" hidden>
         <div id="reaction-grid" class="reaction-grid" aria-label="Reaction stickers"></div>
         <label class="sticker-upload">Choose a sticker <input id="sticker-file" type="file" accept="image/png,image/jpeg,image/gif,image/webp"></label>
-        <div class="giphy-box">
-          <form id="giphy-search"><label class="sr-only" for="giphy-query">Search GIFs on GIPHY</label><input id="giphy-query" type="search" placeholder="Search GIPHY" required maxlength="80"><button class="secondary" type="submit">Search</button></form>
-          <form id="giphy-send"><label class="sr-only" for="giphy-link">GIPHY link</label><input id="giphy-link" type="url" placeholder="Paste a GIPHY link" required maxlength="300"><button class="secondary" type="submit">Send GIF</button></form>
-        </div>
         <div id="sticker-preview" class="sticker-preview" hidden><img id="sticker-preview-image" alt="Selected sticker"><button id="send-sticker" type="button" class="primary">Send sticker</button></div>
       </div>
-      <form class="chat-composer" id="chat-form" hidden><label for="chat-message" class="sr-only">Message</label><input id="chat-message" name="message" maxlength="500" placeholder="Message the room" autocomplete="off" required><button class="secondary" id="stickers-open" type="button" aria-label="Stickers" aria-expanded="false" aria-controls="sticker-tray">☺</button><button class="primary" type="submit">Send</button></form>
+      <section id="gif-tray" class="gif-tray" aria-label="GIF picker" hidden>
+        <form id="giphy-search" class="gif-search">
+          <label class="sr-only" for="giphy-query">Search GIFs</label>
+          <input id="giphy-query" type="search" placeholder="Search GIFs" maxlength="50" autocomplete="off">
+          <button class="secondary" type="submit">Search</button>
+        </form>
+        <div class="gif-meta"><span id="gif-status" role="status">Featured reactions</span><img src="./assets/giphy-attribution.png" alt="Powered by GIPHY" width="100"></div>
+        <div id="gif-grid" class="gif-grid" aria-label="GIF results"></div>
+      </section>
+      <form class="chat-composer" id="chat-form" hidden><label for="chat-message" class="sr-only">Message</label><input id="chat-message" name="message" maxlength="500" placeholder="Message the room" autocomplete="off" required><button class="secondary" id="gifs-open" type="button" aria-label="GIFs" aria-expanded="false" aria-controls="gif-tray">GIF</button><button class="secondary" id="stickers-open" type="button" aria-label="Stickers" aria-expanded="false" aria-controls="sticker-tray">☺</button><button class="primary" type="submit">Send</button></form>
       <div class="upcoming" id="upcoming"></div>
     </aside>
   </div>

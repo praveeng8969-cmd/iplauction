@@ -3,7 +3,7 @@ import { join, extname } from 'node:path';
 import { build } from 'esbuild';
 
 const types = {'.html':'text/html; charset=utf-8','.css':'text/css; charset=utf-8',
-  '.js':'text/javascript; charset=utf-8','.svg':'image/svg+xml','.webp':'image/webp'};
+  '.js':'text/javascript; charset=utf-8','.svg':'image/svg+xml','.webp':'image/webp','.png':'image/png'};
 const assets = {};
 async function collect(path,route) {
   for (const entry of await fs.readdir(path,{withFileTypes:true})) {

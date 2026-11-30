@@ -440,15 +440,10 @@ main.container#auction-shell { grid-template-rows: auto minmax(0,1fr) auto; }
 #bid { min-width: clamp(125px,21vw,320px); min-height: clamp(51px,8.4vh,73px); font-size: clamp(15px,2vw,25px); font-weight: 850; padding: 6px 13px; line-height: 1.1; }
 #bid:active { transform: scale(.98); }
 #bid[aria-busy=true] { filter: brightness(.95); }
-.giphy-box { display: grid; gap: 4px; margin-top: 8px; }
-.giphy-box form { display: flex; gap: 5px; align-items: center; }
-.giphy-box input { flex: 1; min-width: 0; padding: 5px; }
-.giphy-box button { min-height: 32px; padding: 3px 6px; white-space: nowrap; font-size: 11px; }
 .sticker-tray { max-height: min(245px,36dvh); }
 @media(max-width:760px) {
   .in-auction .top-inner { height: 49px; }
   .stage { width: min(88%,470px); }
-  .giphy-box input { font-size: 16px; }
 }
 @media(max-width:480px) {
   .hall { padding: 30px 7px 9px; }
@@ -781,4 +776,29 @@ main.container#auction-shell { grid-template-rows: auto minmax(0,1fr) auto; }
 }
 @media (prefers-reduced-motion: reduce) {
   .podium-glow,.podium-entry,.podium-award,#podium-confetti i,.auction-reaction span,.auction-reaction b { animation: none; }
+}
+
+
+#gifs-open { min-width: 41px; min-height: 39px; padding: 0 5px; font-size: 12px; font-weight: 820; }
+#gifs-open[aria-expanded=true] { color: var(--gold); border-color: var(--gold); }
+.gif-tray { flex: 0 1 auto; min-height: 68px; max-height: min(280px,46dvh); overflow-y: auto; overscroll-behavior: contain;
+  padding: 8px; background: #18263a; border-top: 1px solid #405674; }
+.gif-search { display: flex; gap: 5px; align-items: stretch; }
+.gif-search input { flex: 1; min-width: 0; padding: 5px 7px; font-size: 16px; }
+.gif-search button { min-height: 40px; padding: 4px 8px; font-size: 12px; }
+.gif-meta { min-height: 26px; display: flex; justify-content: space-between; align-items: center; gap: 5px; padding-block: 4px;
+  color: var(--muted); font-size: 11px; }
+.gif-meta img { align-self: flex-start; flex: 0 0 auto; width: 93px; height: auto; }
+.gif-grid { display: grid; grid-template-columns: repeat(3,minmax(0,1fr)); gap: 5px; }
+.gif-result { position: relative; overflow: hidden; display: grid; align-items: end; min-width: 0; min-height: 52px;
+  aspect-ratio: 1.36; padding: 0; border: 1px solid #4b6079; border-radius: 7px; text-align: left; background: #24354a; }
+.gif-result:hover { border-color: var(--gold); }
+.gif-result:focus-visible { outline-offset: -2px; }
+.gif-result img { position: absolute; width: 100%; height: 100%; inset: 0; object-fit: cover; }
+.gif-result span { position: relative; overflow: hidden; white-space: nowrap; text-overflow: ellipsis;
+  color: #fff; background: #080f19d9; font-size: 10px; padding: 4px; }
+.activity:has(.gif-tray:not([hidden])) .activity-body { flex: 1 1 45px; }
+@media (max-width: 480px) {
+  .chat-composer { gap: 4px; padding-inline: 6px; }
+  .chat-composer button { min-height: 44px !important; }
 }

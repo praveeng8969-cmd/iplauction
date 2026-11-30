@@ -1,6 +1,7 @@
 import { teams, poolFor, lotCount, playerCategory, duration, lotDuration, lotBase, mysteryLot, playerAt, squadLimit, earnedBonus, format, makeRoom, balance, roster, nextBid, bid, advance, practiceBid } from './game.js';
 import { onlineRooms } from './rooms.js';
-import { giphyIdFromLink, giphyIdPattern, stickers, stickerLimit } from './stickers.js';
+import { giphyIdPattern, stickers, stickerLimit } from './stickers.js';
+import { featuredGifs, gifMedia, giphySearchResults } from './gifs.js';
 import { finalStandings, statSummary, playerRating, iplMarketPrice, auctionHighlights } from './scoring.js';
 
 const $ = id => document.getElementById(id);
@@ -50,6 +51,8 @@ let leadAnimationKey = '';
 const reducedMotion = matchMedia('(prefers-reduced-motion: reduce)');
 let setOptionsPool;
 let pendingSticker = null;
+let gifRequest;
+let gifConfig;
 let bidInFlight = false;
 let panelOpen = false;
 let standings = [];
@@ -493,7 +496,7 @@ function renderChat() {
     } else if (typeof entry.gif === 'string' && giphyIdPattern.test(entry.gif)) {
       const image = document.createElement('img');
       image.className = 'chat-sticker';
-      image.src = 'https://media.giphy.com/media/' + entry.gif + '/giphy.gif';
+      image.src = gifMedia(entry.gif,reducedMotion.matches ? '200w_s.gif' : '200w.gif');
       image.alt = 'GIPHY reaction from ' + entry.name;
       image.referrerPolicy = 'no-referrer';
       image.loading = 'lazy';
@@ -530,7 +533,10 @@ function renderActivity() {
   $('chat-tab').setAttribute('aria-pressed',chat);
   $('chat-tab').hidden = !shared();
   $('chat-form').hidden = !chat;
-  if (!chat) closeStickerTray();
+  if (!chat) {
+    closeStickerTray();
+    closeGifTray();
+  }
   $('upcoming').hidden = chat || pool || tab === 'squad' || room.status === 'finished';
   if (pool) {
     renderedChat = null;
@@ -818,6 +824,7 @@ function closeStickerTray() {
 
 $('stickers-open').onclick = () => {
   if (!$('sticker-tray').hidden) return closeStickerTray();
+  closeGifTray();
   $('sticker-tray').hidden = false;
   $('stickers-open').setAttribute('aria-expanded',true);
 };
@@ -864,25 +871,92 @@ $('send-sticker').onclick = async event => {
   button.disabled = false;
 };
 
-$('giphy-search').onsubmit = event => {
-  event.preventDefault();
-  const query = $('giphy-query').value.trim();
-  if (!query) return;
-  window.open('https://giphy.com/search/' + encodeURIComponent(query),'_blank','noopener,noreferrer');
+function closeGifTray() {
+  gifRequest?.abort();
+  $('gif-tray').hidden = true;
+  $('gifs-open').setAttribute('aria-expanded',false);
+}
+
+function showGifs(items, status) {
+  $('gif-status').textContent = status;
+  $('gif-grid').replaceChildren(...items.map(({id,title,preview}) => {
+    const button = document.createElement('button');
+    button.type = 'button';
+    button.className = 'gif-result';
+    button.setAttribute('aria-label','Send ' + title);
+    button.title = title;
+    const image = document.createElement('img');
+    image.src = preview;
+    image.alt = '';
+    image.referrerPolicy = 'no-referrer';
+    image.loading = 'lazy';
+    const caption = document.createElement('span');
+    caption.textContent = title;
+    button.append(image,caption);
+    button.onclick = async () => {
+      const code = room.code;
+      button.disabled = true;
+      const sent = await online.command('chat',{gif:id});
+      button.disabled = false;
+      if (sent && room.code === code && button.isConnected && !$('gif-tray').hidden) {
+        closeGifTray();
+        $('gifs-open').focus();
+      }
+    };
+    return button;
+  }));
+}
+
+$('gifs-open').onclick = () => {
+  if (!$('gif-tray').hidden) return closeGifTray();
+  closeStickerTray();
+  $('gif-tray').hidden = false;
+  $('gifs-open').setAttribute('aria-expanded',true);
+  $('giphy-query').value = '';
+  showGifs(featuredGifs('',reducedMotion.matches),'Featured reactions · Tap to send');
 };
 
-$('giphy-send').onsubmit = async event => {
-  event.preventDefault();
-  const input = $('giphy-link');
-  const gif = giphyIdFromLink(input.value);
-  if (!gif) return notify('Paste the link to a GIF or sticker on GIPHY.');
-  const button = event.currentTarget.querySelector('button');
-  button.disabled = true;
-  if (await online.command('chat',{gif})) {
-    input.value = '';
-    closeStickerTray();
+$('gif-tray').addEventListener('keydown',event => {
+  if (event.key === 'Escape') {
+    closeGifTray();
+    $('gifs-open').focus();
   }
-  button.disabled = false;
+});
+
+$('giphy-search').onsubmit = async event => {
+  event.preventDefault();
+  gifRequest?.abort();
+  const request = new AbortController();
+  gifRequest = request;
+  const query = $('giphy-query').value.trim();
+  const local = featuredGifs(query,reducedMotion.matches);
+  if (!query) return showGifs(local,'Featured reactions · Tap to send');
+  showGifs(local,local.length ? 'Featured matches' : 'Searching…');
+  let unavailable = false;
+  try {
+    gifConfig ??= fetch('/api/gifs',{signal:AbortSignal.timeout(5000)})
+      .then(response => response.ok ? response.json() : Promise.reject()).catch(() => {
+        gifConfig = null;
+        return {};
+      });
+    const {apiKey} = await gifConfig;
+    if (request.signal.aborted) return;
+    if (apiKey) {
+      const url = new URL('https://api.giphy.com/v1/gifs/search');
+      url.search = new URLSearchParams({api_key:apiKey,q:query,limit:'20'});
+      const response = await fetch(url,{signal:AbortSignal.any([request.signal,AbortSignal.timeout(6500)])});
+      if (!response.ok) throw new Error('GIPHY search unavailable');
+      const {data} = await response.json();
+      if (request.signal.aborted) return;
+      const results = giphySearchResults(data,reducedMotion.matches);
+      return showGifs(results,results.length ? 'Tap a GIF to send it' : 'No GIFs found. Try another search.');
+    }
+  } catch {
+    if (request.signal.aborted) return;
+    unavailable = true;
+  }
+  showGifs(local,local.length ? 'Featured matches · Tap to send' : unavailable ?
+    'GIPHY search is unavailable. Try “cricket” or “money”.' : 'No featured matches. Try “cricket”, “popcorn”, or “money”.');
 };
 
 $('chat-form').onsubmit = async event => {

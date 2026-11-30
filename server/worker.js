@@ -12,13 +12,13 @@ function staticResponse(url) {
       'Content-Type':type,'X-Content-Type-Options':'nosniff',
       'Cache-Control':path.startsWith('/assets/') ? 'public, max-age=86400' : 'no-cache',
       'Referrer-Policy':'same-origin',
-      'Content-Security-Policy':"default-src 'self'; style-src 'self' 'unsafe-inline'; img-src 'self' data: https://media.giphy.com; base-uri 'none'; form-action 'self'; object-src 'none'"
+      'Content-Security-Policy':"default-src 'self'; style-src 'self' 'unsafe-inline'; img-src 'self' data: https://*.giphy.com; connect-src 'self' https://api.giphy.com; base-uri 'none'; form-action 'self'; object-src 'none'"
     }
   });
 }
 
 export default {
   fetch(request,env) {
-    return handleRequest(request,{store:sqlStore(env.DB),sessionKey:env.GUEST_SESSION_KEY},staticResponse);
+    return handleRequest(request,{store:sqlStore(env.DB),sessionKey:env.GUEST_SESSION_KEY,giphyWebApiKey:env.GIPHY_WEB_API_KEY},staticResponse);
   }
 };
