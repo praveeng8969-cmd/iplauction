@@ -388,3 +388,36 @@ dialog { max-height: min(90dvh, 720px); overflow-y: auto; }
   .room-bar .share-whatsapp { min-height: 33px; padding: 3px 6px; }
   .home-card .team-option { font-size: 12px; }
 }
+
+.sale-banner { display: flex; align-items: center; gap: 7px; margin-top: 5px; padding: 4px 9px; text-align: left; border: 1px solid var(--team); border-radius: 8px; background: #112a2a; }
+.sale-banner img { width: 29px; height: 29px; }
+.sale-banner small { display: block; color: var(--team); font-weight: 850; font-size: 9px; letter-spacing: .08em; }
+.sale-banner strong { font-size: 12px; }
+.sale-banner b { font-size: 12px; margin-left: auto; white-space: nowrap; }
+.report-tools { padding: 6px 12px 0; }
+.report-tools select { width: 100%; font-size: 13px; }
+.pool-tools { display: grid; grid-template-columns: 1fr 1fr; }
+.pool-tools input { grid-column: 1/-1; }
+.pool-tools select { width: 100%; min-width: 0; }
+.report-team { display: grid; grid-template-columns: 26px 1fr auto; align-items: center; gap: 7px; border-bottom: 1px solid #314257; padding: 6px 0; font-size: 12px; }
+.report-team .crest { width: 26px; height: 26px; }
+.report-team small { display: block; color: #acbdd2; }
+.report-team b { color: var(--gold); white-space: nowrap; }
+.awards { display: grid; grid-template-columns: 1fr 1fr; gap: 5px; margin-top: 4px; }
+.award { min-width: 0; display: grid; gap: 3px; border: 1px solid #3c4d64; border-radius: 7px; background: #132139; padding: 6px; }
+.award small { color: var(--gold); font-size: 10px; }
+.award strong { font-size: 12px; }
+.award span { color: #bdccdf; font-size: 10px; }
+.sticker-tray { padding: 8px 11px; border-top: 1px solid #405674; background: #18263a; max-height: 185px; overflow-y: auto; }
+.reaction-grid { display: grid; grid-template-columns: repeat(6,1fr); gap: 4px; margin-bottom: 6px; }
+.reaction-grid button { min-height: 32px; padding: 2px; font-size: 18px; }
+.sticker-upload { display: grid; gap: 4px; color: #cfdded; font-size: 12px; }
+.sticker-upload input { width: 100%; padding: 4px; }
+.chat-sticker,.sticker-preview img { display: block; max-width: min(135px,100%); max-height: 125px; margin-top: 4px; border-radius: 8px; object-fit: contain; }
+.chat-reaction { display: block; font-size: 38px; }
+.sticker-preview { display: flex; align-items: center; gap: 7px; margin-top: 5px; }
+.sticker-preview img { width: 58px; height: 58px; }
+#stickers-open { padding-inline: 7px; min-height: 39px; font-size: 18px; }
+@media (max-width:760px) {
+  .report-tools select { font-size: 16px; }
+}

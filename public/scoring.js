@@ -72,3 +72,20 @@ export function bestXI(room,team) {
   choose(0,[]);
   return best;
 }
+
+export function auctionHighlights(room) {
+  let highest = null;
+  let best = null;
+  for (const entry of room.results) {
+    if (!entry.team) continue;
+    const player = playerAt(room,entry.lot);
+    const value = playerRating(player) / Math.sqrt(entry.price / 100);
+    const result = {...entry,player,value};
+    if (!highest || entry.price > highest.price) highest = result;
+    if (player[6] && (!best || value > best.value)) best = result;
+  }
+  if (room.lead && room.status !== 'finished' && (!highest || room.price > highest.price)) {
+    highest = {team:room.lead,price:room.price,player:playerAt(room),live:true};
+  }
+  return {highest,best};
+}

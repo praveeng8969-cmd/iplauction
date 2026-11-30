@@ -12,7 +12,11 @@ Use the project’s native Vercel Functions deployment and connect a private Ver
 
 ## Player data and XI scoring
 
-- The [official IPL 2026 auction list](https://www.iplt20.com/cms/files/jot2qw8s50z1/6I7aEzrceYYpeUVi2qZm3/ce1814c9d6d5b2a8e112f45202804884/TATA-IPL-2026-Auction-List-8.12.25.pdf) supplies the 369 listed players, auction sets, roles and reserve prices.
-- Performance is calculated from [Cricsheet IPL match data](https://cricsheet.org/downloads/) for 2022–2026 and joined using the [Cricsheet Register](https://cricsheet.org/register/). Cricsheet data is available under the [ODC Attribution License](https://cricsheet.org/licensing/). Players without a matched record receive a neutral player rating of 5/10.
-- Each franchise can buy up to 13 players. The game evaluates all combinations to select the strongest balanced XI available. Eight of the ten points come from the 11 player ratings and two come from lineup balance. The game checks for a wicketkeeper, four batting options, five bowling options, and at most four overseas players. Keepers count as batting options and all-rounders count for both batting and bowling. Short XIs receive a proportional score.
-- The host can pause and finish the auction to see the final rankings. New rooms use the official player pool. Existing rooms keep their original player pool to preserve past purchases.
+- New rooms use 250 real cricketers with recorded IPL batting or bowling from 2022–2026. The ten sets contain 25 players each and run in order. Players are sorted by IPL runs, wickets, and appearances, with game reserve prices assigned by set. Older rooms resume their original pool.
+- Match records and player identity aliases come from [Cricsheet](https://cricsheet.org/downloads/) and its [player register](https://cricsheet.org/register/), used under the [ODC Attribution License](https://cricsheet.org/licensing/). Profiles were cross-referenced with the [IPL auction list](https://www.iplt20.com/cms/files/jot2qw8s50z1/6I7aEzrceYYpeUVi2qZm3/ce1814c9d6d5b2a8e112f45202804884/TATA-IPL-2026-Auction-List-8.12.25.pdf), [2026 profiles](https://github.com/aadi-jn/indian-premier-league) and [squad classifications](https://github.com/Sami-Ullah-Khattak/IPL-2026---Complete-Dataset/blob/main/squads.csv).
+- The 13-player squad is shown in My squad. The proposed XI is scored out of ten, weighted 80% for role-specific IPL performance and 20% for lineup balance. The game checks for a wicketkeeper, four batting options, five bowling options, and at most four overseas players. Short XIs receive a proportional score.
+- Public auction reports show upcoming lots, sold and unsold players, and the available purse of each active team. Highest bid includes the current leading bid. Best pick compares the player's IPL rating with the square root of the purchase price, so a strong player bought cheaply is rewarded.
+
+## Chat stickers
+
+Room members can send reaction stickers or upload PNG, JPEG, GIF, or WebP stickers up to 512 KiB. Uploads are kept in private storage and served only to members of their room.

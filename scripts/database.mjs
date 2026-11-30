@@ -7,6 +7,7 @@ export function localDatabase(filename=':memory:') {
   if (!database.prepare("SELECT name FROM sqlite_master WHERE type='table' AND name='rooms'").get()) {
     database.exec(migration);
   }
+  database.exec(readFileSync(new URL('../drizzle/0001_room_stickers.sql',import.meta.url),'utf8'));
   function prepare(sql,values=[]) {
     return {
       bind: (...next) => prepare(sql,next),

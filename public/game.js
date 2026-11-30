@@ -1,4 +1,5 @@
 import { auctionPlayers } from './players.js';
+import { experiencedPlayers } from './experienced.js';
 
 export const teams = [
   ['CHE','Chennai Super Kings','#f6c54d'], ['MUM','Mumbai Indians','#65a9ff'],
@@ -32,8 +33,8 @@ const legacyPlayers = [
 export const duration = 20000;
 export const purse = 12000;
 export const maxSquad = 13;
-export const players = auctionPlayers;
-export const poolFor = room => room.pool === 'ipl-2026' ? auctionPlayers : legacyPlayers;
+export const players = experiencedPlayers;
+export const poolFor = room => room.pool === 'ipl-experienced-v1' ? experiencedPlayers : room.pool === 'ipl-2026' ? auctionPlayers : legacyPlayers;
 export const lotCount = room => poolFor(room).length;
 export const varietyBonus = 500;
 export function playerAt(room,lot=room.lot) {
@@ -43,7 +44,7 @@ export function playerAt(room,lot=room.lot) {
 export const lotBase = room => playerAt(room)?.[3] ?? room.base;
 export const lotDuration = room => (room.settings?.seconds ?? duration / 1000) * 1000;
 export const squadLimit = () => maxSquad;
-export const mysteryLot = (room, lot = room.lot) => Boolean(room.settings?.mystery && [4, 9, 14].includes(lot));
+export const mysteryLot = (room, lot = room.lot) => Boolean(room.pool !== 'ipl-experienced-v1' && room.settings?.mystery && [4, 9, 14].includes(lot));
 
 export function roleGroup(label) {
   if (label.toLowerCase().includes('bowler')) return 'bowler';
@@ -64,7 +65,7 @@ export function addEvent(room, event) {
 }
 
 export function makeRoom(code, mode, team, name, now) {
-  const room = {code, mode, pool:'ipl-2026', status:'waiting', lot:0, deadline:null, nextAt:null, lead:null, price:0,
+  const room = {code, mode, pool:'ipl-experienced-v1', status:'waiting', lot:0, deadline:null, nextAt:null, lead:null, price:0,
     seats:{[team]:name}, host:team, events:[], eventId:0, results:[], raised:[]};
   addEvent(room,{kind:'room'});
   if (mode === 'practice') startLot(room, now);

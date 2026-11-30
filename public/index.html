@@ -60,10 +60,16 @@
     </section>
     <aside class="activity" aria-label="Auction information">
       <div class="panel-head"><span class="panel-symbol" id="activity-icon" aria-hidden="true"></span><h2>Room activity</h2></div>
-      <div class="tabs" aria-label="Information view"><button id="feed-tab" aria-pressed="true">Bids</button><button id="pool-tab" aria-pressed="false">Players</button><button id="squad-tab" aria-pressed="false">Playing XI</button><button id="chat-tab" aria-pressed="false" hidden>Chat<span id="unread" hidden></span></button></div>
-      <div id="pool-tools" class="pool-tools" hidden><label for="player-search" class="sr-only">Search players</label><input id="player-search" type="search" placeholder="Search name, country, set" autocomplete="off"><label for="player-role" class="sr-only">Player role</label><select id="player-role"><option value="">All roles</option><option>Batter</option><option>Bowler</option><option>All-rounder</option><option>Wicketkeeper</option></select></div>
+      <div class="tabs" aria-label="Information view"><button id="feed-tab" aria-pressed="true">Auction</button><button id="pool-tab" aria-pressed="false">Upcoming</button><button id="squad-tab" aria-pressed="false">My squad</button><button id="chat-tab" aria-pressed="false" hidden>Chat<span id="unread" hidden></span></button></div>
+      <div id="report-tools" class="report-tools"><label for="report-view" class="sr-only">Auction report</label><select id="report-view"><option value="overview">Live feed & awards</option><option value="sold">Sold players</option><option value="unsold">Unsold players</option><option value="teams">Team balances</option></select></div>
+      <div id="pool-tools" class="pool-tools" hidden><label for="player-search" class="sr-only">Search players</label><input id="player-search" type="search" placeholder="Search name, country, set" autocomplete="off"><label for="player-role" class="sr-only">Player role</label><select id="player-role"><option value="">All roles</option><option>Batter</option><option>Bowler</option><option>All-rounder</option><option>Wicketkeeper</option></select><label for="player-set" class="sr-only">Auction set</label><select id="player-set"><option value="">All sets</option></select></div>
       <div id="activity-body" class="activity-body"></div>
-      <form class="chat-composer" id="chat-form" hidden><label for="chat-message" class="sr-only">Message</label><input id="chat-message" name="message" maxlength="500" placeholder="Message the room" autocomplete="off" required><button class="primary" type="submit">Send</button></form>
+      <div id="sticker-tray" class="sticker-tray" hidden>
+        <div id="reaction-grid" class="reaction-grid" aria-label="Reaction stickers"></div>
+        <label class="sticker-upload">Choose a sticker <input id="sticker-file" type="file" accept="image/png,image/jpeg,image/gif,image/webp"></label>
+        <div id="sticker-preview" class="sticker-preview" hidden><img id="sticker-preview-image" alt="Selected sticker"><button id="send-sticker" type="button" class="primary">Send sticker</button></div>
+      </div>
+      <form class="chat-composer" id="chat-form" hidden><label for="chat-message" class="sr-only">Message</label><input id="chat-message" name="message" maxlength="500" placeholder="Message the room" autocomplete="off" required><button class="secondary" id="stickers-open" type="button" aria-label="Stickers" aria-expanded="false" aria-controls="sticker-tray">☺</button><button class="primary" type="submit">Send</button></form>
       <div class="upcoming" id="upcoming"></div>
     </aside>
   </div>
@@ -82,7 +88,7 @@
       <label>Bid timer<select name="seconds"><option value="10">10 seconds · fast</option><option value="15">15 seconds</option><option value="20">20 seconds</option><option value="30">30 seconds</option><option value="45">45 seconds</option></select></label>
       <label>Team purse<select name="purse"><option value="8000">₹80 Cr</option><option value="10000">₹100 Cr</option><option value="12000">₹120 Cr</option><option value="15000">₹150 Cr</option></select></label>
     </div>
-    <label class="setting-toggle"><input type="checkbox" name="mystery"><span><strong>Mystery lots</strong><small>Three surprise players are revealed when their lots close.</small></span></label>
+    <label class="setting-toggle" id="mystery-setting"><input type="checkbox" name="mystery"><span><strong>Mystery lots</strong><small>Three surprise players are revealed when their lots close.</small></span></label>
     <label class="setting-toggle"><input type="checkbox" name="bonus"><span><strong>Variety bonus</strong><small>Earn ₹5 Cr once when your squad covers three roles.</small></span></label>
     <p>Each franchise can sign up to 13 players.</p><button class="primary" type="submit">Save settings</button>
   </form>

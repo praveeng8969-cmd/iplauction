@@ -1,25 +1,62 @@
 import { guest } from './auth.js';
-import { json, createRoom, handleRoom } from './rooms.js';
+import { json, createRoom, handleRoom, roomMembership } from './rooms.js';
 
-async function getBody(request) {
-  if (!request.headers.get('Content-Type')?.startsWith('application/json')) return null;
+import { stickerLimit } from '../public/stickers.js';
+
+async function boundedBytes(request,limit) {
   const reader = request.body?.getReader();
   if (!reader) return null;
-  let size=0;
-  const decoder = new TextDecoder();
-  let text='';
+  const pieces = [];
+  let length = 0;
   while (true) {
     const {done,value} = await reader.read();
     if (done) break;
-    size += value.byteLength;
-    if (size > 4096) {
+    length += value.byteLength;
+    if (length > limit) {
       await reader.cancel();
       return null;
     }
-    text += decoder.decode(value,{stream:true});
+    pieces.push(value);
   }
+  const bytes = new Uint8Array(length);
+  let offset = 0;
+  for (const piece of pieces) {
+    bytes.set(piece,offset);
+    offset += piece.byteLength;
+  }
+  return bytes;
+}
+
+function stickerType(bytes) {
+  if (!bytes || bytes.length < 12) return null;
+  const text = (start,end) => String.fromCharCode(...bytes.subarray(start,end));
+  if ([137,80,78,71,13,10,26,10].every((byte,index) => bytes[index] === byte)) return 'image/png';
+  if (bytes[0] === 255 && bytes[1] === 216 && bytes[2] === 255) return 'image/jpeg';
+  if (['GIF87a','GIF89a'].includes(text(0,6))) return 'image/gif';
+  if (text(0,4) === 'RIFF' && text(8,12) === 'WEBP') return 'image/webp';
+  return null;
+}
+
+async function uploadSticker(request,store,user,code) {
+  if (!(await roomMembership(store,user,code))) return json({error:'Join this room first.'},403);
+  const bytes = await boundedBytes(request,stickerLimit);
+  if (!bytes) return json({error:'Choose a sticker under 512 KB.'},413);
+  const type = stickerType(bytes);
+  if (!type) return json({error:'Choose a PNG, JPEG, GIF or WebP sticker.'},415);
+
+  const id = crypto.randomUUID();
+  await store.putSticker(code,id,type,bytes);
+  const response = await handleRoom(store,user,code,'uploadedSticker',{id});
+  if (!response.ok) await store.deleteSticker(code,id).catch(() => {});
+  return response;
+}
+
+async function getBody(request) {
+  if (!request.headers.get('Content-Type')?.startsWith('application/json')) return null;
+  const bytes = await boundedBytes(request,4096);
+  if (!bytes) return null;
   try {
-    const value=JSON.parse(text + decoder.decode());
+    const value=JSON.parse(new TextDecoder().decode(bytes));
     return value && typeof value === 'object' && !Array.isArray(value) ? value : null;
   } catch {
     return null;
@@ -47,9 +84,20 @@ async function roomRequest(request,store,path,method,user) {
     const data = await getBody(request);
     return data ? createRoom(store,user,data) : json({error:'Invalid request.'},400);
   }
+  const media = path.match(/^\/api\/rooms\/(\d{6})\/stickers\/([a-f0-9-]{36})$/);
+  if (media && method === 'GET') {
+    const [,code,id] = media;
+    if (!(await roomMembership(store,user,code))) return json({error:'Join this room first.'},403);
+    const image = await store.getSticker(code,id);
+    return image ? new Response(image.body,{headers:{
+      'Content-Type':image.type,'Cache-Control':'private, max-age=300','X-Content-Type-Options':'nosniff',
+      'Content-Security-Policy':"default-src 'none'; sandbox"
+    }}) : json({error:'Sticker not found.'},404);
+  }
   const match = path.match(/^\/api\/rooms\/(\d{6})(?:\/(\w+))?$/);
   if (!match) return json({error:'Page not found.'},404);
   const [,code,command='state'] = match;
+  if (method === 'POST' && command === 'sticker') return uploadSticker(request,store,user,code);
   if (method === 'GET' && ['state','lookup'].includes(command)) return handleRoom(store,user,code,command,{});
   if (method === 'POST' && ['join','settings','start','bid','chat','pause','resume','finish'].includes(command)) {
     const data = await getBody(request);

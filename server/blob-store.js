@@ -1,9 +1,20 @@
-import { get, head, put, BlobPreconditionFailedError, BlobError } from '@vercel/blob';
+import { del, get, head, put, BlobPreconditionFailedError, BlobError } from '@vercel/blob';
 
 export function blobStore(token) {
   const pathname = code => 'rooms/' + code + '.json';
   const options = {access:'private',token};
+  const stickerPath = (code,id) => 'stickers/' + code + '/' + id;
   return {
+    async putSticker(code,id,type,bytes) {
+      await put(stickerPath(code,id),bytes,{...options,contentType:type,allowOverwrite:false});
+    },
+    async getSticker(code,id) {
+      const result = await get(stickerPath(code,id),options);
+      return result?.statusCode === 200 ? {body:result.stream,type:result.blob.contentType} : null;
+    },
+    async deleteSticker(code,id) {
+      await del(stickerPath(code,id),{token});
+    },
     async create(code,room) {
       try {
         await put(pathname(code),JSON.stringify(room),{...options,contentType:'application/octet-stream',allowOverwrite:false});

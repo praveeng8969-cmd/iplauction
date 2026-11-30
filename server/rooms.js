@@ -1,7 +1,8 @@
+import { stickers } from '../public/stickers.js';
 import { teams, poolFor, lotCount, playerAt, lotBase, mysteryLot, makeRoom, startLot, addEvent, bid, advance } from '../public/game.js';
 
 export const roomCode = /^\d{6}$/;
-export const defaults = {seconds:20,purse:12000,mystery:true,bonus:true};
+export const defaults = {seconds:20,purse:12000,mystery:false,bonus:true};
 export const json = (data,status=200) => Response.json(data,{
   status,headers:{'Cache-Control':'no-store','X-Content-Type-Options':'nosniff'}
 });
@@ -11,12 +12,19 @@ const getTeam = (room,user) => Object.keys(room.members).find(team => room.membe
 
 function snapshot(room,user) {
   const {owner,members,order,...shared} = room;
+  const upcomingStart = room.status === 'waiting' ? 0 : room.lot+1;
+  const upcoming = [];
+  if (room.order && room.status !== 'finished') {
+    for (let index=upcomingStart;index<lotCount(room);index++) {
+      upcoming.push({lot:index,player:mysteryLot(room,index) ? null : playerAt(room,index)});
+    }
+  }
   const catalog = Object.fromEntries(room.results.map(({lot}) => [lot,playerAt(room,lot)]));
   if (room.status !== 'waiting' && !mysteryLot(room)) catalog[room.lot] = playerAt(room);
   if (room.status !== 'waiting' && room.status !== 'finished' && room.lot + 1 < lotCount(room) && !mysteryLot(room,room.lot + 1)) {
     catalog[room.lot + 1] = playerAt(room,room.lot + 1);
   }
-  return {room:{...shared,catalog,base:lotBase(room)}, team:getTeam(room,user), isHost:owner === user.subject, serverNow:Date.now()};
+  return {room:{...shared,catalog,upcoming,base:lotBase(room)}, team:getTeam(room,user), isHost:owner === user.subject, serverNow:Date.now()};
 }
 
 function settingsFrom(data) {
@@ -47,6 +55,11 @@ export async function createRoom(store,user,data) {
   return error('A room code could not be assigned. Try again.',503);
 }
 
+export async function roomMembership(store,user,code) {
+  const record = await store.load(code);
+  return Boolean(record && getTeam(record.room,user));
+}
+
 function makeChange(room,user,command,data,now) {
   const team = getTeam(room,user);
   if (command === 'join') {
@@ -63,13 +76,16 @@ function makeChange(room,user,command,data,now) {
     return true;
   }
   if (!team) return error('Join this room first.',403);
-  if (command === 'chat') {
+  if (command === 'chat' || command === 'uploadedSticker') {
     const message = typeof data.message === 'string' ? data.message.trim() : '';
-    if (!message || message.length > 500) return error('Enter a message of up to 500 characters.');
+    const sticker = typeof data.sticker === 'string' && Object.hasOwn(stickers,data.sticker) ? data.sticker : null;
+    const image = command === 'uploadedSticker' ? data.id : null;
+    if ((!message && !sticker && !image) || message.length > 500) return error('Enter a message or choose a sticker.');
     if (room.chat.some(entry => entry.team === team && now-entry.at < 1200)) {
       return error('Wait a moment before sending another message.',429);
     }
-    room.chat.push({id:++room.chatId,team,name:room.seats[team],message,at:now});
+    const content = image ? {image} : sticker ? {sticker} : {message};
+    room.chat.push({id:++room.chatId,team,name:room.seats[team],...content,at:now});
     if (room.chat.length > 100) room.chat.shift();
     return true;
   }
@@ -90,7 +106,7 @@ function makeChange(room,user,command,data,now) {
   if (command === 'start') {
     if (room.status !== 'waiting') return error('The auction has already started.',409);
     if (Object.keys(room.members).length < 2) return error('Seat at least two franchises before starting.',409);
-    if (room.settings.mystery) {
+    if (room.pool !== 'ipl-experienced-v1' && room.settings.mystery) {
       room.order = poolFor(room).map((_,index) => index);
       for (let i=room.order.length-1;i>0;i--) {
         const j = crypto.getRandomValues(new Uint32Array(1))[0] % (i+1);

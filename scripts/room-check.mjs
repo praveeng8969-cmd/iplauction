@@ -3,7 +3,7 @@ import { localDatabase } from './database.mjs';
 import worker from '../dist/server/index.js';
 import { bid as placeBid, lotCount, makeRoom, nextBid, playerAt, players, squadLimit, teams } from '../public/game.js';
 
-import { bestXI } from '../public/scoring.js';
+import { bestXI, auctionHighlights } from '../public/scoring.js';
 
 const origin = 'http://localhost:4173';
 const env = {DB:localDatabase(),GUEST_SESSION_KEY:'local-integration-test-key'};
@@ -46,8 +46,11 @@ assert.equal((await call(path+'/settings',{cookie:guestCookie,data:settings})).s
 assert.equal((await call(path+'/settings',{cookie:host,data:settings})).status,200);
 assert.equal((await call(path+'/chat',{cookie:guestCookie,data:{message:'Ready!'},siteOrigin:'https://unrelated.invalid'})).status,403);
 assert.equal((await call(path+'/chat',{cookie:guestCookie,data:{message:'Ready!'}})).status,200);
+const reaction = await call(path+'/chat',{cookie:host,data:{sticker:'laugh'}});
+assert.equal(reaction.status,200);
+assert.equal((await reaction.json()).room.chat.at(-1).sticker,'laugh');
 const current = await (await call(path,{cookie:host})).json();
-assert.equal(current.room.chat.at(-1).message,'Ready!');
+assert.ok(current.room.chat.some(entry => entry.message === 'Ready!'));
 assert.equal((await call(path+'/chat',{cookie:guestCookie,data:{message:'Another message'}})).status,429);
 const started=await (await call(path+'/start',{cookie:host,data:{}})).json();
 assert.equal(started.room.settings.seconds,10);
@@ -67,7 +70,7 @@ internal.price = 250;
 internal.deadline = Date.now()+5000;
 await env.DB.prepare('UPDATE rooms SET state = ? WHERE code = ?').bind(JSON.stringify(internal),room.code).run();
 room = (await (await call(path,{cookie:guestCookie})).json()).room;
-assert.equal(playerAt(room),undefined);
+assert.deepEqual(playerAt(room),players[4]);
 assert.equal(typeof room.base,'number');
 internal.deadline = Date.now()-100;
 await env.DB.prepare('UPDATE rooms SET state = ? WHERE code = ?').bind(JSON.stringify(internal),room.code).run();
@@ -90,7 +93,14 @@ for (const [team] of teams.slice(1)) {
 assert.equal((await call(joinPath,{cookie:outsider,data:{team:'CHE',name:'Eleventh player'}})).status,409);
 const fullState = await (await call('/api/rooms/'+full.room.code,{cookie:host})).json();
 assert.equal(Object.keys(fullState.room.seats).length,10);
-assert.equal(lotCount(room),369);
+assert.equal(lotCount(room),250);
+for (let set=1;set<=10;set++) {
+  const label = 'Set ' + String(set).padStart(2,'0');
+  assert.equal(players.filter(player => player[5] === label && player[6]?.[0] > 0).length,25);
+}
+assert.equal(playerAt(started.room)[0],players[0][0]);
+assert.equal(auctionHighlights(room).highest.team,'CHE');
+assert.equal(auctionHighlights(room).best.team,'CHE');
 assert.equal(squadLimit(room),13);
 assert.equal((await call(path+'/pause',{cookie:host,data:{}})).status,200);
 assert.equal((await (await call(path+'/finish',{cookie:host,data:{}})).json()).room.status,'finished');
@@ -110,5 +120,21 @@ assert.ok(lineup.score > 0 && lineup.score <= 10);
 assert.match(placeBid(gradeRoom,'CHE',nextBid(gradeRoom),1),/full/);
 gradeRoom.results = gradeRoom.results.slice(1);
 assert.equal(bestXI(gradeRoom,'CHE').valid,false);
-console.log('Passed 369-player pool, 13-player cap, host finishing and XI scoring.');
-console.log('Passed guest sessions, room capacity, host controls, chat, bid concurrency, mystery reveal and same-device recovery.');
+const {room:mediaRoom} = await (await call('/api/rooms',{cookie:host,data:{team:'CHE',name:'Sticker host'}})).json();
+const mediaPath = '/api/rooms/'+mediaRoom.code;
+const png = Uint8Array.from(Buffer.from('iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42mP8/x8AAwMCAO+/lRcAAAAASUVORK5CYII=','base64'));
+async function upload(cookie,body) {
+  return worker.fetch(new Request(origin+mediaPath+'/sticker',{method:'POST',headers:{Origin:origin,Cookie:cookie},body}),env);
+}
+assert.equal((await upload(outsider,png)).status,403);
+assert.equal((await upload(host,new Uint8Array(12))).status,415);
+assert.equal((await upload(host,new Uint8Array(512*1024+1))).status,413);
+const uploaded = await upload(host,png);
+assert.equal(uploaded.status,200);
+const imageId = (await uploaded.json()).room.chat[0].image;
+const image = await call(mediaPath+'/stickers/'+imageId,{cookie:host});
+assert.equal(image.headers.get('content-type'),'image/png');
+assert.deepEqual(new Uint8Array(await image.arrayBuffer()),png);
+assert.equal((await call(mediaPath+'/stickers/'+imageId,{cookie:outsider})).status,403);
+console.log('Passed 250-player pool, ten ordered sets, sale and value awards, squad cap and XI scoring.');
+console.log('Passed guest sessions, room capacity, chat and private sticker uploads, bid concurrency and same-device recovery.');

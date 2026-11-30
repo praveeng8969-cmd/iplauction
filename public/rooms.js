@@ -15,7 +15,8 @@ function recentRooms() {
 
 async function request(path,data) {
   const response = await fetch(path,data === undefined ? {cache:'no-store'} : {
-    method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify(data)
+    method:'POST',headers:{'Content-Type':data instanceof Blob ? (data.type || 'application/octet-stream') : 'application/json'},
+    body:data instanceof Blob ? data : JSON.stringify(data)
   });
   if (response.status === 204) return null;
   let payload;
@@ -284,6 +285,7 @@ export function onlineRooms({onRoom,onPractice,notify,crest}) {
   };
   $('settings-open').onclick = () => {
     const form = $('settings-form');
+    $('mystery-setting').hidden = active.room.pool === 'ipl-experienced-v1';
     for (const [key,value] of Object.entries(active.room.settings)) {
       const control = form.elements.namedItem(key);
       if (!control) continue;
