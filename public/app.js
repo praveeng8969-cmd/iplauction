@@ -15,12 +15,13 @@ function icon(name) {
   return '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">' + icons[name] + '</svg>';
 }
 const teamById = Object.fromEntries(teams.map(team => [team[0],team]));
+const franchiseCodes = {CHE:'CSK',MUM:'MI',BLR:'RCB',KOL:'KKR',HYD:'SRH',DEL:'DC',PUN:'PBKS',RAJ:'RR',GUJ:'GT',LUC:'LSG'};
 function crest(team, describe = false) {
   return '<img class="crest" src="./assets/teams/' + team[0].toLowerCase() + '.webp" alt="' +
     (describe ? team[1] : '') + '">';
 }
 function gavelMarkup() {
-  return '<img class="hammer-model" src="./assets/auction-gavel.webp" alt="" aria-hidden="true" draggable="false">';
+  return '<span class="gavel-impact"></span><img class="hammer-model" src="./assets/auction-gavel.webp" alt="" draggable="false">';
 }
 const color = team => 'style="--team:' + team[2] + '"';
 const stat = (label,value) => '<div><small>' + label + '</small><strong>' + value + '</strong></div>';
@@ -168,8 +169,9 @@ function renderTables() {
   if (!$('tables').children.length) {
     $('tables').innerHTML = teams.map(team =>
       '<button class="table-pin" data-team="' + team[0] + '" aria-haspopup="dialog" aria-label="' + team[1] + ' table" title="' + team[1] + '" ' +
-      color(team) + '><span class="team-placard">' + crest(team) + '<span class="table-name">' + team[1] +
-      '</span></span><span class="table-gavel" aria-hidden="true"></span><span class="you" hidden>YOU</span></button>').join('');
+      color(team) + '><span class="team-mark" aria-hidden="true">' + crest(team) +
+      '<span class="table-gavel gavel-strike"></span></span><span class="table-code" aria-hidden="true">' +
+      franchiseCodes[team[0]] + '</span></button>').join('');
   }
   const key = leading ? [room.code,room.lot,leading,room.price].join(':') : '';
   for (const table of $('tables').children) {
@@ -177,7 +179,8 @@ function renderTables() {
     table.dataset.mine = table.dataset.team === myId;
     table.dataset.leading = isLeading;
     table.dataset.open = shared() && !Object.hasOwn(room.seats,table.dataset.team);
-    table.querySelector('.you').hidden = table.dataset.team !== myId;
+    table.setAttribute('aria-label',teamById[table.dataset.team][1] + ' table' +
+      (table.dataset.team === myId ? ', your franchise' : '') + (isLeading ? ', leading bid' : ''));
     const slot = table.querySelector('.table-gavel');
     if (isLeading && key !== leadAnimationKey) slot.innerHTML = gavelMarkup();
     else if (!isLeading && slot.firstChild) slot.replaceChildren();
@@ -459,6 +462,7 @@ function showSale(result) {
   clearTimeout(saleTimeout);
   clearTimeout(strikeTimeout);
   screen.style.setProperty('--sold-team',team[2]);
+  $('sale-target').innerHTML = crest(team);
   $('sale-gavel').innerHTML = gavelMarkup();
   $('sale-hero').innerHTML = '<span class="sale-label">SOLD</span>' + crest(team) +
     '<h2>' + player[0] + '</h2><p>Sold to <strong>' + team[1] + '</strong> for</p><b>' +
@@ -467,7 +471,7 @@ function showSale(result) {
   requestAnimationFrame(() => {
     if (saleKey === key) screen.hidden = false;
   });
-  strikeTimeout = setTimeout(() => sound('result'),reducedMotion.matches ? 0 : 650);
+  strikeTimeout = setTimeout(() => sound('result'),reducedMotion.matches ? 0 : 780);
   saleTimeout = setTimeout(() => { screen.hidden = true; },3850);
 }
 
