@@ -73,9 +73,26 @@ export function addEvent(room, event) {
   room.events.length = Math.min(room.events.length, 80);
 }
 
+function shuffledSets(pool) {
+  const sets = new Map();
+  for (const [index,player] of pool.entries()) {
+    const set = player[5];
+    if (!sets.has(set)) sets.set(set,[]);
+    sets.get(set).push(index);
+  }
+  for (const order of sets.values()) {
+    for (let i=order.length-1;i>0;i--) {
+      const j = Math.floor(Math.random() * (i+1));
+      [order[i],order[j]] = [order[j],order[i]];
+    }
+  }
+  return [...sets.values()].flat();
+}
+
 export function makeRoom(code, mode, team, name, now) {
   const room = {code, mode, pool:currentPool, status:'waiting', lot:0, deadline:null, nextAt:null, lead:null, price:0,
     seats:{[team]:name}, host:team, events:[], eventId:0, results:[], raised:[]};
+  if (mode === 'online') room.order = shuffledSets(poolFor(room));
   addEvent(room,{kind:'room'});
   if (mode === 'practice') startLot(room, now);
   return room;

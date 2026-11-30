@@ -37,6 +37,10 @@ let {room} = await created.json();
 assert.match(room.code,/^\d{6}$/);
 assert.equal(room.status,'waiting');
 for (const key of ['owner','members','order']) assert.ok(!(key in room));
+const lobbyOrder = room.upcoming.map(({player}) => player[0]);
+assert.equal(lobbyOrder.length,250);
+assert.equal(new Set(lobbyOrder).size,250);
+assert.deepEqual(room.upcoming.map(({player}) => player[5]),players.map(player => player[5]));
 const path = '/api/rooms/' + room.code;
 assert.equal((await call(path,{cookie:outsider})).status,403);
 assert.equal((await call(path+'/start',{cookie:host,data:{}})).status,409);
@@ -56,6 +60,9 @@ assert.equal((await call(path+'/chat',{cookie:guestCookie,data:{message:'Another
 const started=await (await call(path+'/start',{cookie:host,data:{}})).json();
 assert.equal(started.room.settings.seconds,10);
 assert.equal(started.room.status,'bidding');
+assert.deepEqual([playerAt(started.room)[0],...started.room.upcoming.map(({player}) => player[0])],lobbyOrder);
+const startedForGuest = (await (await call(path,{cookie:guestCookie})).json()).room;
+assert.deepEqual(startedForGuest.upcoming,started.room.upcoming);
 const bid = {lot:0,amount:nextBid(started.room)};
 const bids = await Promise.all([call(path+'/bid',{cookie:host,data:bid}),call(path+'/bid',{cookie:guestCookie,data:bid})]);
 assert.deepEqual(bids.map(response => response.status).sort(),[200,409]);
@@ -65,13 +72,13 @@ assert.equal((await (await call(path+'/resume',{cookie:host,data:{}})).json()).r
 
 const record = await env.DB.prepare('SELECT state FROM rooms WHERE code = ?').bind(room.code).first();
 const internal = JSON.parse(record.state);
-internal.lot = 4;
+internal.lot = internal.order.findIndex(index => players[index][6]);
 internal.lead = 'CHE';
 internal.price = 250;
 internal.deadline = Date.now()+5000;
 await env.DB.prepare('UPDATE rooms SET state = ? WHERE code = ?').bind(JSON.stringify(internal),room.code).run();
 room = (await (await call(path,{cookie:guestCookie})).json()).room;
-assert.deepEqual(playerAt(room),players[4]);
+assert.deepEqual(playerAt(room),players[internal.order[internal.lot]]);
 assert.equal(typeof room.base,'number');
 internal.deadline = Date.now()-100;
 await env.DB.prepare('UPDATE rooms SET state = ? WHERE code = ?').bind(JSON.stringify(internal),room.code).run();
@@ -100,7 +107,7 @@ for (let set=1;set<=10;set++) {
   assert.equal(players.filter(player => player[5] === label).length,25);
 }
 assert.equal(started.room.pool,currentPool);
-assert.equal(playerAt(started.room)[0],'Virat Kohli');
+assert.notDeepEqual(full.room.upcoming.map(({player}) => player[0]),lobbyOrder);
 assert.equal(players[2][3],150);
 assert.equal(players[15][7],'WK');
 assert.equal(players[245][8],'RR');
@@ -156,5 +163,5 @@ const image = await call(mediaPath+'/stickers/'+imageId,{cookie:host});
 assert.equal(image.headers.get('content-type'),'image/png');
 assert.deepEqual(new Uint8Array(await image.arrayBuffer()),png);
 assert.equal((await call(mediaPath+'/stickers/'+imageId,{cookie:outsider})).status,403);
-console.log('Passed 250-player pool, ten custom sets, counter-bid timing, sale and value awards, squad cap and XI scoring.');
+console.log('Passed 250-player pool, ten shuffled sets, counter-bid timing, sale and value awards, squad cap and XI scoring.');
 console.log('Passed guest sessions, room capacity, chat and private sticker uploads, bid concurrency and same-device recovery.');
