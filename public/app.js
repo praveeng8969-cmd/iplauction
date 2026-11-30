@@ -20,6 +20,9 @@ function crest(team, describe = false) {
   return '<img class="crest" src="./assets/teams/' + team[0].toLowerCase() + '.webp" alt="' +
     (describe ? team[1] : '') + '">';
 }
+function gavelModel() {
+  return '<span class="gavel-model"><span class="gavel-handle"></span><span class="gavel-head"></span></span>';
+}
 const color = team => 'style="--team:' + team[2] + '"';
 const stat = (label,value) => '<div><small>' + label + '</small><strong>' + value + '</strong></div>';
 let myId = 'CHE';
@@ -42,6 +45,9 @@ let report = 'overview';
 let statsView = 'upcoming';
 let saleKey = '';
 let saleTimeout;
+let strikeTimeout;
+let leadAnimationKey = '';
+const reducedMotion = matchMedia('(prefers-reduced-motion: reduce)');
 let setOptionsPool;
 let pendingSticker = null;
 let bidInFlight = false;
@@ -51,7 +57,9 @@ const shared = () => room.mode === 'online';
 function reset() {
   clockOffset = 0;
   saleKey = '';
+  leadAnimationKey = '';
   clearTimeout(saleTimeout);
+  clearTimeout(strikeTimeout);
   $('sale-screen').hidden = true;
   myId = selected;
   room = makeRoom('PRACTICE','practice',myId,'You',Date.now());
@@ -142,16 +150,21 @@ function renderTables() {
   if (!$('tables').children.length) {
     $('tables').innerHTML = teams.map(team =>
       '<button class="table-pin" data-team="' + team[0] + '" aria-label="' + team[1] + ' table" title="' + team[1] + '" ' +
-      color(team) + '><span class="team-flag">' + crest(team) + '</span><span class="table-name">' + team[1] +
-      '</span><span class="you" hidden>YOU</span></button>').join('');
+      color(team) + '><span class="team-placard">' + crest(team) + '<span class="table-name">' + team[1] +
+      '</span></span><span class="table-gavel" aria-hidden="true"></span><span class="you" hidden>YOU</span></button>').join('');
   }
+  const key = leading ? [room.code,room.lot,leading,room.price].join(':') : '';
   for (const table of $('tables').children) {
+    const isLeading = table.dataset.team === leading;
     table.dataset.mine = table.dataset.team === myId;
-    table.dataset.leading = table.dataset.team === leading;
+    table.dataset.leading = isLeading;
     table.dataset.open = shared() && !Object.hasOwn(room.seats,table.dataset.team);
     table.querySelector('.you').hidden = table.dataset.team !== myId;
+    const slot = table.querySelector('.table-gavel');
+    if (isLeading && key !== leadAnimationKey) slot.innerHTML = gavelModel();
+    else if (!isLeading && slot.firstChild) slot.replaceChildren();
   }
-
+  leadAnimationKey = key;
 }
 
 function feedItem(entry) {
@@ -303,7 +316,9 @@ function showSale(result) {
   saleKey = key;
   const screen = $('sale-screen');
   clearTimeout(saleTimeout);
+  clearTimeout(strikeTimeout);
   screen.style.setProperty('--sold-team',team[2]);
+  $('sale-gavel').innerHTML = gavelModel();
   $('sale-hero').innerHTML = '<span class="sale-label">SOLD</span>' + crest(team) +
     '<h2>' + player[0] + '</h2><p>Sold to <strong>' + team[1] + '</strong> for</p><b>' +
     format(result.price) + '</b>';
@@ -311,7 +326,8 @@ function showSale(result) {
   requestAnimationFrame(() => {
     if (saleKey === key) screen.hidden = false;
   });
-  saleTimeout = setTimeout(() => { screen.hidden = true; },3550);
+  strikeTimeout = setTimeout(() => sound('result'),reducedMotion.matches ? 0 : 650);
+  saleTimeout = setTimeout(() => { screen.hidden = true; },3850);
 }
 
 function setPanel(open) {
@@ -603,13 +619,14 @@ const online = onlineRooms({
     const latest = snapshot.events[0];
     if (!newRoom && latest?.n !== room.events[0]?.n) {
       if (latest.kind === 'bid') sound('bid');
-      if (['sold','unsold','bonus'].includes(latest.kind)) sound('result');
+      if (latest.kind === 'unsold') sound('result');
     }
     const finished = snapshot.status === 'finished' && room.status !== 'finished';
     const finalSale = !newRoom && finished && snapshot.results.length > room.results.length;
     if (newRoom) {
       saleKey = '';
       clearTimeout(saleTimeout);
+      clearTimeout(strikeTimeout);
       $('sale-screen').hidden = true;
     }
     room = snapshot;
@@ -726,7 +743,7 @@ setInterval(() => {
   if (!live || room.status === 'finished') return;
   const now = Date.now();
   if (advance(room,now)) {
-    if (room.status === 'result') sound('result');
+    if (room.status === 'result' && !room.lead) sound('result');
     if (room.status === 'finished') {
       tab = 'feed';
       report = 'overview';

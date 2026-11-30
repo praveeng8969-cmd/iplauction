@@ -61,7 +61,6 @@ h1 { font: 700 clamp(36px,4vw,62px)/1.02 var(--title); letter-spacing: -.04em; m
 .table-pin:hover { transform: translateY(-4px); box-shadow: 0 0 16px color-mix(in srgb,var(--team) 46%,transparent); }
 .table-pin[data-mine=true] { outline: 1px solid var(--team); outline-offset: 2px; }
 .table-pin[data-leading=true] { box-shadow: 0 0 20px 3px color-mix(in srgb,var(--team) 78%,transparent); }
-.table-pin[data-leading=true]::before { content: "PADDLE UP"; position: absolute; top: -14px; color: #080c13; background: var(--team); border-radius: 3px; font-size: 9px; font-weight: 800; padding: 2px 4px; white-space: nowrap; }
 .crest { display: inline-block; flex: none; width: 38px; height: 38px; object-fit: contain; vertical-align: middle; }
 .table-pin .crest { width: min(61px,100%); height: 56%; min-height: 24px; filter: drop-shadow(0 3px 4px #000b); }
 .table-name { font-size: 10px; font-weight: 700; line-height: 1.05; text-wrap: balance; }
@@ -403,13 +402,13 @@ dialog { max-height: min(90dvh, 720px); overflow-y: auto; }
 .stats-tabs button { min-height: 36px; padding: 5px 8px; font-size: 13px; }
 .stats-tabs button[aria-pressed="true"] { color: #172134; background: var(--gold); border-color: var(--gold); }
 #stats-items { min-height: 0; overflow-y: auto; overscroll-behavior: contain; padding-right: 5px; }
-.sale-screen { position: fixed; z-index: 30; inset: 0; pointer-events: none; display: grid; place-items: center; overflow: hidden; isolation: isolate; background: radial-gradient(ellipse at 52% 55%,color-mix(in srgb,var(--sold-team) 31%,#071223),#070c17 77%); color: #fff; animation: sale-fade 3.55s both; }
-.sale-spotlight { position: absolute; inset: -30%; z-index: -1; background: repeating-linear-gradient(118deg, transparent 0 20%,color-mix(in srgb,var(--sold-team) 14%,transparent) 20.1% 21%,transparent 21.2% 36%); transform: translateX(-30%); animation: sale-sweep 1.2s ease-out forwards; }
+.sale-screen { position: fixed; z-index: 30; inset: 0; pointer-events: none; display: grid; place-items: center; overflow: hidden; isolation: isolate; background: radial-gradient(ellipse at 52% 55%,color-mix(in srgb,var(--sold-team) 31%,#071223),#070c17 77%); color: #fff; animation: sale-fade 3.85s both; }
+.sale-spotlight { position: absolute; inset: -30%; z-index: -1; background: repeating-linear-gradient(118deg, transparent 0 20%,color-mix(in srgb,var(--sold-team) 14%,transparent) 20.1% 21%,transparent 21.2% 36%); transform: translateX(-30%); animation: sale-sweep 1.2s .58s ease-out both; }
 .sale-streaks { position: absolute; inset: 0; z-index: -1; }
-.sale-streaks i { display: block; position: absolute; top: 28%; width: 40vw; height: 1px; background: linear-gradient(90deg,transparent,var(--sold-team),transparent); rotate: -25deg; animation: sale-streak 1.25s ease-out both; }
-.sale-streaks i:nth-child(2) { top: 70%; right: -15%; animation-delay: .1s; }
-.sale-streaks i:nth-child(3) { top: 57%; left: -12%; animation-delay: .21s; }
-.sale-hero { width: min(720px, calc(100% - 32px)); display: grid; justify-items: center; gap: clamp(6px,1.7dvh,15px); padding: clamp(16px,5dvh,52px) 14px; border-block: 1px solid color-mix(in srgb,var(--sold-team) 84%,transparent); background: linear-gradient(90deg,transparent,#0c1628c9 16% 84%,transparent); text-align: center; animation: sale-card .5s cubic-bezier(.2,.7,.2,1) both; }
+.sale-streaks i { display: block; position: absolute; top: 28%; width: 40vw; height: 1px; background: linear-gradient(90deg,transparent,var(--sold-team),transparent); rotate: -25deg; animation: sale-streak 1.25s .66s ease-out both; }
+.sale-streaks i:nth-child(2) { top: 70%; right: -15%; animation-delay: .76s; }
+.sale-streaks i:nth-child(3) { top: 57%; left: -12%; animation-delay: .88s; }
+.sale-hero { width: min(720px, calc(100% - 32px)); display: grid; justify-items: center; gap: clamp(6px,1.7dvh,15px); padding: clamp(16px,5dvh,52px) 14px; border-block: 1px solid color-mix(in srgb,var(--sold-team) 84%,transparent); background: linear-gradient(90deg,transparent,#0c1628c9 16% 84%,transparent); text-align: center; animation: sale-card .55s .67s cubic-bezier(.16,.82,.25,1) both; }
 .sale-label { font-size: clamp(14px,3vw,25px); font-weight: 900; letter-spacing: .34em; color: var(--sold-team); }
 .sale-hero .crest { width: clamp(45px,13dvh,115px); height: clamp(45px,13dvh,115px); filter: drop-shadow(0 0 24px color-mix(in srgb,var(--sold-team) 58%,transparent)); }
 .sale-hero h2 { font-family: var(--title); font-size: clamp(27px,6.6vw,74px); font-weight: 850; letter-spacing: -.045em; line-height: 1; }
@@ -417,7 +416,7 @@ dialog { max-height: min(90dvh, 720px); overflow-y: auto; }
 .sale-hero p strong { color: #fff; }
 .sale-hero b { font-size: clamp(32px,7vw,76px); color: var(--sold-team); font-weight: 880; line-height: 1.02; letter-spacing: -.055em; }
 @keyframes sale-fade { 0%,100% { opacity: 0; } 8%,89% { opacity: 1; } }
-@keyframes sale-card { from { transform: translateY(22px) scale(.94); opacity: 0; } to { transform: translateY(0) scale(1); opacity: 1; } }
+@keyframes sale-card { from { transform: perspective(750px) translateY(20px) rotateX(-14deg) scale(.89); opacity: 0; } to { transform: perspective(750px) translateY(0) rotateX(0) scale(1); opacity: 1; } }
 @keyframes sale-sweep { to { transform: translateX(6%); } }
 @keyframes sale-streak { from { transform: translateX(-30vw); opacity: 0; } 40% { opacity: .8; } to { transform: translateX(60vw); opacity: 0; } }
 @media (max-width: 480px) { .top-actions { gap: 4px; } }
@@ -438,14 +437,10 @@ main.container#auction-shell { grid-template-rows: auto minmax(0,1fr) auto; }
 .tables { padding-top: clamp(12px,3vh,28px); column-gap: clamp(6px,1.35vw,20px); align-content: stretch; }
 .table-pin { width: min(144px,100%); height: clamp(58px,10vh,96px); border: none; background: none; box-shadow: none; border-radius: 15px; isolation: isolate; outline: none; }
 .table-pin::after { content: ''; position: absolute; z-index: -1; inset: 32% 2% 5%; border-radius: 49% 49% 20% 20% / 54% 54% 22% 22%; background: linear-gradient(178deg, color-mix(in srgb,var(--team) 65%,#303648) 0%,color-mix(in srgb,var(--team) 24%,#102033) 66%,#080d18 67% 100%); border: 1px solid color-mix(in srgb,var(--team) 60%,#243144); box-shadow: 0 8px 0 -2px #0a0f18,0 14px 8px #03070dce,inset 0 -7px 6px #04080e80; }
-.table-pin .team-flag { order: -1; width: clamp(27px,5.4vw,66px); height: clamp(27px,6.5vh,58px); display: grid; place-items: center; z-index: 1; position: absolute; left: 50%; top: -7%; translate: -50% 0; border-radius: 7px; border: 1px solid color-mix(in srgb,var(--team) 54%,#455777); background: linear-gradient(150deg,#304057,#101c2d 75%); box-shadow: 0 5px 8px #01070cbd; }
-.table-pin .team-flag::after { content: ''; position: absolute; z-index: -1; width: 3px; height: 9px; top: 100%; left: 48%; background: #65778f; }
-.table-pin .team-flag .crest { width: 80%; height: 80%; min-height: 0; filter: drop-shadow(0 2px 1px #050b17); }
 .table-pin .table-name { margin-top: auto; margin-bottom: 14%; padding-inline: 5px; font-size: clamp(8px,.8vw,12px); }
 .table-pin span.you { top: -7px; right: 0; z-index: 2; }
 .table-pin[data-mine=true], .table-pin[data-leading=true], .table-pin:hover { box-shadow: none; outline: none; }
 .table-pin[data-mine=true]::after,.table-pin[data-leading=true]::after { box-shadow: 0 11px 12px #03070cc0,0 0 13px color-mix(in srgb,var(--team) 70%,transparent); }
-.table-pin[data-leading=true]::before { top: auto; bottom: -8px; z-index: 2; }
 .table-pin:focus-visible { outline: 2px solid var(--gold); outline-offset: 2px; }
 #bid { min-width: clamp(125px,21vw,320px); min-height: clamp(51px,8.4vh,73px); font-size: clamp(15px,2vw,25px); font-weight: 850; padding: 6px 13px; line-height: 1.1; }
 #bid:active { transform: scale(.98); }
@@ -465,14 +460,146 @@ main.container#auction-shell { grid-template-rows: auto minmax(0,1fr) auto; }
   .hall { padding: 30px 7px 9px; }
   .tables { column-gap: 4px; }
   .table-pin { height: clamp(46px,8vh,68px); }
-  .table-pin .team-flag { width: clamp(25px,8vw,46px); height: clamp(25px,7.6vw,44px); }
   .table-pin::after { inset: 34% 2% 11%; }
 }
 @media(max-height:490px) and (orientation:landscape) {
   .in-auction .top-inner { height: 42px; }
   .table-pin { height: clamp(27px,9vh,41px); }
-  .table-pin .team-flag { width: 24px; height: 23px; }
   .tables { padding-top: 6px; }
   #bid { min-height: 39px; font-size: 17px; }
   .stage { width: 100%; }
+}
+
+/* A separate placard leaves the table surface clear and makes both identifiers readable. */
+.table-pin { display: grid; place-items: start center; padding: 0; perspective: 460px; }
+.table-pin::after { inset: 42% 1% 3%; }
+.table-pin .team-placard {
+  width: calc(100% - 6px);
+  min-height: 43px;
+  position: relative;
+  z-index: 1;
+  display: grid;
+  grid-template-columns: clamp(18px,2.4vw,34px) minmax(0,1fr);
+  align-items: center;
+  gap: 4px;
+  padding: 4px;
+  border: 1px solid color-mix(in srgb,var(--team) 58%,#38455b);
+  border-radius: 7px;
+  background: linear-gradient(155deg,color-mix(in srgb,var(--team) 22%,#1b2b42),#0b1426 82%);
+  box-shadow: 0 5px 7px #040810b8,inset 0 1px #a8c0df24;
+  transform: translate3d(0,-10%,15px) rotateX(7deg);
+  transform-origin: 50% 75%;
+  transition: transform .22s ease,box-shadow .22s ease;
+}
+.team-placard::after {
+  content: '';
+  position: absolute;
+  top: 100%;
+  left: calc(50% - 1px);
+  height: 7px;
+  width: 2px;
+  background: linear-gradient(#889ab3,#26313f);
+}
+.table-pin .team-placard .crest { width: 100%; height: auto; aspect-ratio: 1; min-height: 0; }
+.table-pin .table-name { display: block; margin: 0; padding: 0; font-size: clamp(8px,.76vw,12px); text-wrap: balance; }
+.table-pin span.you { top: auto; bottom: 4%; right: 8%; }
+.table-pin[data-leading=true] .team-placard {
+  transform: translate3d(0,-14%,25px) rotateX(0);
+  box-shadow: 0 5px 10px #030611b0,0 0 16px color-mix(in srgb,var(--team) 45%,transparent);
+}
+@media (hover:hover) {
+  .table-pin:hover .team-placard { transform: translate3d(0,-15%,30px) rotateX(0) rotateY(-5deg); }
+}
+
+/* One shaded model is shared by the table indicator and the sale animation. */
+.gavel-model { display: block; position: relative; width: 2.4em; height: 1.55em; transform-style: preserve-3d; }
+.gavel-head {
+  position: absolute;
+  top: .15em;
+  left: .19em;
+  width: 1.32em;
+  height: .59em;
+  border-radius: .16em;
+  background:
+    linear-gradient(90deg,#34201b .04em,#f3c87a .08em,#724714 .18em,transparent .26em 80%,#b27930 86%,#f3d292 94%,#664318 98%),
+    repeating-linear-gradient(174deg,transparent 0 .07em,#3d201c33 .08em .095em,transparent .1em .15em),
+    linear-gradient(#f1be73,#94522b 32%,#63331d 68%,#311a17);
+  box-shadow: 0 .07em .1em #190d19b0,inset 0 1px #fff3ba9e;
+  transform: translateZ(.02em) rotate(-9deg);
+}
+.gavel-head::after {
+  content: '';
+  position: absolute;
+  top: 0;
+  right: -.075em;
+  width: .23em;
+  height: .59em;
+  border-radius: 50%;
+  background: radial-gradient(ellipse at 35% 32%,#d3934b,#8a4c26 57%,#321710 77%);
+  border: 1px solid #d39b4c;
+}
+.gavel-handle {
+  position: absolute;
+  top: .47em;
+  left: .86em;
+  width: 1.6em;
+  height: .2em;
+  border-radius: 99px;
+  transform: rotate(44deg);
+  transform-origin: left center;
+  background: linear-gradient(#ecb575,#94502c 42%,#3f2219);
+  box-shadow: 0 .04em .05em #2313108c;
+}
+.gavel-handle::after { content: ''; position: absolute; right: -.01em; inset-block: -.035em; width: .24em; border-radius: 40%; background: linear-gradient(#ffa960,#75401f 59%,#361c12); }
+.table-gavel { position: absolute; z-index: 3; right: -3%; bottom: 13%; font-size: clamp(11px,1.7vw,23px); pointer-events: none; perspective: 240px; }
+.table-gavel .gavel-model { transform: rotate(-21deg); filter: drop-shadow(0 3px 3px #000c); animation: bid-gavel .68s cubic-bezier(.2,.7,.2,1) both; }
+@keyframes bid-gavel {
+  0% { opacity: 0; transform: translate(4px,-16px) rotateX(45deg) rotate(-73deg) scale(.74); }
+  64% { opacity: 1; transform: translateY(2px) rotate(5deg); }
+  82% { transform: translateY(-2px) rotate(-27deg); }
+  100% { transform: rotate(-21deg); }
+}
+
+.sale-strike { width: min(58vw,450px); height: min(59vh,530px); position: absolute; left: 50%; top: 50%; translate: -50% -50%; pointer-events: none; perspective: 700px; animation: strike-stage 1.08s both; }
+.strike-platform {
+  height: 14%; width: 55%; position: absolute; top: 60%; left: 22.5%;
+  background: radial-gradient(ellipse at 44% 38%,#b58147,#583322 73%);
+  border: 2px solid #bd9568; border-radius: 50%;
+  box-shadow: 0 9px 0 -1px #352119,0 17px 22px #070a13;
+  transform: rotateX(36deg);
+}
+.sale-gavel { position: absolute; left: 50%; top: 61%; translate: -37% -45%; font-size: clamp(45px,12vw,125px); animation: sell-gavel .9s cubic-bezier(.26,.65,.29,1) both; }
+.sale-gavel .gavel-model { filter: drop-shadow(0 .15em .23em #020610c9); }
+.strike-ring { position: absolute; left: 50%; top: 65%; width: 40%; height: 19%; translate: -50% -50%; border: 2px solid var(--sold-team); border-radius: 50%; box-shadow: 0 0 20px var(--sold-team); animation: impact-ring .5s .62s ease-out both; }
+@keyframes sell-gavel {
+  0% { opacity: 0; transform: translate3d(-70vw,-35vh,180px) rotateX(55deg) rotateZ(-160deg); }
+  29% { opacity: 1; }
+  73% { opacity: 1; transform: translate3d(0,18%,0) rotateX(12deg) rotateZ(28deg); }
+  84% { transform: translate3d(0,8%,6px) rotateZ(13deg); }
+  100% { transform: translate3d(0,15%,0) rotateZ(24deg); }
+}
+@keyframes strike-stage {
+  0% { opacity: 0; }
+  14%,60% { opacity: 1; }
+  100% { opacity: 0; }
+}
+@keyframes impact-ring {
+  from { opacity: .9; scale: .25; }
+  to { opacity: 0; scale: 2.45; }
+}
+@media (max-width:480px) {
+  .table-pin { height: clamp(51px,10vh,78px); }
+  .table-pin .team-placard { width: calc(100% - 1px); grid-template-columns: 1fr; justify-items: center; gap: 1px; min-height: 41px; padding: 2px; }
+  .table-pin .team-placard .crest { width: 19px; height: 19px; }
+  .table-pin .table-name { font-size: clamp(7px,1.85vw,9px); }
+  .table-pin::after { inset-block-start: 54%; }
+}
+@media (max-height:490px) and (orientation:landscape) {
+  .table-pin { height: clamp(40px,10vh,52px); }
+  .table-pin .team-placard { min-height: 30px; padding: 2px; grid-template-columns: 16px minmax(0,1fr); }
+  .table-pin .table-name { font-size: 7px; }
+}
+@media (prefers-reduced-motion: reduce) {
+  .table-pin .team-placard,.table-gavel .gavel-model { transition: none; animation: none; }
+  .sale-strike { display: none; }
 }
