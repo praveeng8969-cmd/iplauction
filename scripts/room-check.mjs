@@ -4,7 +4,7 @@ import worker from '../dist/server/index.js';
 import { bid as placeBid, currentPool, lotCount, makeRoom, nextBid, playerAt, players, squadLimit, teams } from '../public/game.js';
 
 import { gifCategories, featuredGifs, giphySearchResults } from '../public/gifs.js';
-import { bestXI, finalStandings, auctionHighlights, playerRating, iplMarketPrice } from '../public/scoring.js';
+import { bestXI, finalStandings, auctionHighlights, playerRating, playerRatingParts, iplMarketPrice } from '../public/scoring.js';
 
 const origin = 'http://localhost:4173';
 const env = {DB:localDatabase(),GUEST_SESSION_KEY:'local-integration-test-key'};
@@ -167,6 +167,17 @@ assert.ok(playerRating(kohli) > playerRating(['No market match',...kohli.slice(1
 assert.ok(playerRating(bumrah) > playerRating([...bumrah.slice(0,6),[52,19,28,3,12,1209,2100]]));
 assert.ok(players.every(entry => playerRating(entry) >= 0 && playerRating(entry) <= 10));
 
+const kohliParts = playerRatingParts(kohli);
+assert.equal(kohliParts.trackRecord,2.5);
+assert.equal(kohliParts.demand,2.5);
+assert.equal(kohliParts.total,playerRating(kohli));
+assert.ok(players.every(entry => {
+  const {performance,trackRecord,demand,total} = playerRatingParts(entry);
+  return performance <= 5 && trackRecord <= 2.5 && demand <= 2.5 &&
+    total === performance + trackRecord + demand;
+}));
+assert.equal(playerRatingParts(['No matching data','India','Batter',30]).provisional,true);
+assert.equal(playerRatingParts(['No matching data','India','Batter',30]).demand,.875);
 const gradeRoom = makeRoom('900901','practice','CHE','Host',0);
 const fixed = [
   ...players.filter(([ ,country,role]) => country === 'India' && role === 'Wicketkeeper').slice(0,1),
@@ -179,8 +190,9 @@ const lineup = bestXI(gradeRoom,'CHE');
 assert.equal(lineup.entries.length,11);
 assert.equal(lineup.valid,true);
 assert.ok(lineup.score > 0 && lineup.score <= 10);
-assert.ok(lineup.performance <= 6 && lineup.composition <= 4);
-assert.equal(lineup.score,lineup.performance + lineup.composition);
+assert.ok(lineup.playerPoints <= 6 && lineup.composition <= 4);
+assert.ok(Math.abs(lineup.playerPoints - .6 * lineup.entries.reduce((sum,entry) => sum + playerRating(entry.player),0)/11) < 1e-9);
+assert.equal(lineup.score,lineup.playerPoints + lineup.composition);
 assert.equal(lineup.attack.length,5);
 assert.equal(lineup.compositionParts.reduce((sum,[,,max]) => sum+max,0).toFixed(2),'4.00');
 assert.deepEqual(finalStandings(gradeRoom),[]);

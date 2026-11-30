@@ -39,19 +39,26 @@ function performanceRating(player, {batting,bowling,secondSkill} = skills(player
   }
 }
 
-export function playerRating(player) {
-  const price = iplMarketPrice(player) ?? player[3];
-  // Log scaling reflects market demand without giving record fees outsize influence.
-  const market = 2 + 8 * scale(Math.log(price),Math.log(30),Math.log(2000));
-  return .85 * performanceRating(player) + .15 * market;
+export function playerRatingParts(player, stats = skills(player)) {
+  const market = iplMarketPrice(player);
+  const matches = player[6]?.[0];
+  const performance = .5 * performanceRating(player,stats);
+  // The track record reaches its maximum at 70 matches. Very low samples still get partial credit.
+  const trackRecord = matches == null ? .625 : 2.5 * Math.min(1,Math.sqrt(matches / 70));
+  // Published prices measure auction demand. Use a provisional baseline when the price is missing.
+  const demand = market == null ? .875 : 2.5 * scale(Math.log(market),Math.log(30),Math.log(2000));
+  return {performance,trackRecord,demand,total:performance + trackRecord + demand,
+    provisional:matches == null || market == null};
 }
+
+export const playerRating = player => playerRatingParts(player).total;
 
 export function statSummary(player) {
   const stats = player[6];
   if (!stats) return 'No matched IPL stats';
-  const [matches,runs,balls,,wickets,legal,conceded] = stats;
+  const [matches,runs,balls,outs,wickets,legal,conceded] = stats;
   const performance = [];
-  if (balls) performance.push(runs + ' runs · SR ' + (100*runs/balls).toFixed(1));
+  if (balls) performance.push(runs + ' runs' + (outs ? ' · Avg ' + (runs/outs).toFixed(1) : '') + ' · SR ' + (100*runs/balls).toFixed(1));
   if (legal) performance.push(wickets + ' wkts · Econ ' + (6*conceded/legal).toFixed(1));
   return [matches + (matches === 1 ? ' match' : ' matches'),...performance].join(' · ');
 }
@@ -77,7 +84,7 @@ function evaluate(entries) {
     .sort((a,b) => b.bowling-a.bowling);
   const keeper = batting.filter(entry => entry.role === 'keeper').sort((a,b) => b.batting-a.batting)[0];
   const overseas = entries.filter(({player}) => player[1] !== 'India').length;
-  const performance = entries.reduce((sum,entry) => sum + entry.performance,0) * .6 / 11;
+  const playerPoints = entries.reduce((sum,entry) => sum + entry.rating.total,0) * .6 / 11;
   const notes = [];
   if (entries.length < 11) notes.push('Needs ' + (11-entries.length) + ' more to field an XI');
   if (!keeper) notes.push('No wicketkeeper');
@@ -107,7 +114,7 @@ function evaluate(entries) {
   const positions = [...order,...entries.filter(entry => !order.includes(entry))
     .sort((a,b) => b.batting-a.batting)];
   return {entries:positions,attack,keeper,overseas,notes,valid:!notes.length,
-    performance,composition,compositionParts,score:performance+composition};
+    playerPoints,composition,compositionParts,score:playerPoints+composition};
 }
 
 export function bestXI(room,team) {
@@ -115,7 +122,7 @@ export function bestXI(room,team) {
     const player = playerAt(room,entry.lot);
     const stats = skills(player);
     return {...entry,player,role:roleGroup(player[2]),style:bowlingStyle(player),...stats,
-      performance:performanceRating(player,stats)};
+      rating:playerRatingParts(player,stats)};
   });
   let best;
   const size = Math.min(pool.length,11);

@@ -2,7 +2,7 @@ import { teams, poolFor, lotCount, playerCategory, duration, lotDuration, lotBas
 import { onlineRooms } from './rooms.js';
 import { giphyIdPattern, stickers, stickerLimit } from './stickers.js';
 import { featuredGifs, gifCategories, separateGifPacks, gifMedia, giphySearchResults } from './gifs.js';
-import { finalStandings, statSummary, playerRating, iplMarketPrice, auctionHighlights } from './scoring.js';
+import { finalStandings, statSummary, playerRatingParts, auctionHighlights } from './scoring.js';
 
 const $ = id => document.getElementById(id);
 const gavel = '<path d="m8 13 5-5m-7 2 6-6 3 3-6 6zm5 5 6-6 3 3-6 6zm4 0 6 6M3 21h9"/>';
@@ -19,9 +19,8 @@ function crest(team, describe = false) {
   return '<img class="crest" src="./assets/teams/' + team[0].toLowerCase() + '.webp" alt="' +
     (describe ? team[1] : '') + '">';
 }
-function thunderHammer() {
-  return '<span class="hammer-model"><span class="hammer-strap"></span><span class="hammer-grip"></span>' +
-    '<span class="hammer-head"><span class="hammer-inlay"></span></span></span>';
+function gavelMarkup() {
+  return '<img class="hammer-model" src="./assets/auction-gavel.webp" alt="" aria-hidden="true" draggable="false">';
 }
 const color = team => 'style="--team:' + team[2] + '"';
 const stat = (label,value) => '<div><small>' + label + '</small><strong>' + value + '</strong></div>';
@@ -142,7 +141,6 @@ function renderStage() {
   const timerLabel = closed ? 'Lot status' : status === 'paused' ? 'Timer paused' : 'Time left';
   $('stage').innerHTML = '<div class="stage-board"><div class="stage-set"><span>' + lot + '</span><span>' + category +
     '</span></div><h2>' + name + '</h2><p class="player-meta">' + meta + '</p>' +
-    (player?.[6] ? '<div class="stage-stat">' + statSummary(player) + ' · ' + ratingLabel(player) + '</div>' : '') +
     '<div class="price-row"><div class="lead-price"><span>' + priceLabel + '</span><strong>' + price +
     '</strong>' + detail + '</div>' + stat('Base price',base) +
     '<div class="stage-clock"><span>' + timerLabel + '</span><strong id="clock">' + (closed ? 'Closed' : '—') +
@@ -181,7 +179,7 @@ function renderTables() {
     table.dataset.open = shared() && !Object.hasOwn(room.seats,table.dataset.team);
     table.querySelector('.you').hidden = table.dataset.team !== myId;
     const slot = table.querySelector('.table-gavel');
-    if (isLeading && key !== leadAnimationKey) slot.innerHTML = thunderHammer();
+    if (isLeading && key !== leadAnimationKey) slot.innerHTML = gavelMarkup();
     else if (!isLeading && slot.firstChild) slot.replaceChildren();
   }
   leadAnimationKey = key;
@@ -226,13 +224,11 @@ function renderResultTeam() {
   const starters = new Set(result.entries.map(entry => entry.lot));
   const attack = new Set(result.attack.map(entry => entry.lot));
   const bench = roster(room,result.id).filter(({lot}) => !starters.has(lot));
-  const row = ({player,lot,price,performance},index) => {
-    const duties = performance === undefined ? player[2] :
-      ['No. ' + (index+1),lot === result.keeper?.lot ? 'WK' : player[2],
-        attack.has(lot) ? 'Bowling option' : ''].filter(Boolean).join(' · ');
-    return '<div class="lineup-row"><div><strong>' + player[0] + '</strong><small>' + duties + '</small><small>'
-      + statSummary(player) + '</small></div><b>' + format(price) + (performance === undefined ? '' :
-        '<small>IPL form ' + performance.toFixed(1) + '/10' + (player[6] ? '' : ' · provisional') + '</small>') + '</b></div>';
+  const row = ({player,lot,price,rating},index) => {
+    const reserve = rating === undefined;
+    const duties = reserve ? player[2] : ['No. ' + (index+1),lot === result.keeper?.lot ? 'WK' : player[2],
+      attack.has(lot) ? 'Bowling option' : ''].filter(Boolean).join(' · ');
+    return ratedPlayerRow(player,duties,rating ?? playerRatingParts(player),format(price));
   };
   const breakdown = result.compositionParts.map(([label,points,max]) =>
     '<div><dt>' + label + '</dt><dd>' + points.toFixed(2) + ' / ' + max.toFixed(2) + '</dd></div>').join('');
@@ -240,7 +236,7 @@ function renderResultTeam() {
     '<div><h3>' + team[1] + '</h3><p>' + resultStatus(result) + ' · ' + roster(room,result.id).length +
     ' signed · ' + result.overseas + ' overseas in selection</p></div></div>' +
     (result.notes.length ? '<p class="result-reason">' + result.notes.join(' · ') + '</p>' : '') +
-    '<div class="result-metrics">' + stat('IPL performance',result.performance.toFixed(2) + ' / 6') +
+    '<div class="result-metrics">' + stat('XI player ratings',result.playerPoints.toFixed(2) + ' / 6') +
     stat('XI composition',result.composition.toFixed(2) + ' / 4') + stat('Total',result.score.toFixed(2) + ' / 10') + '</div>' +
     '<dl class="composition-list">' + breakdown + '</dl><h3 class="list-heading">' +
     (result.entries.length === 11 ? 'Selected playing XI' : 'Available players') + '</h3>' +
@@ -345,18 +341,12 @@ function upcomingSchedule() {
   return poolFor(room).slice(start).map((player,index) => ({lot:start+index,player}));
 }
 
-function ratingLabel(player) {
-  return playerRating(player).toFixed(1) + '/10' + (player[6] ? '' : ' provisional');
-}
-
 function upcomingRow({lot,player}) {
   if (!player) return '<div class="pool-row">Lot ' + (lot+1) + ' · Mystery player</div>';
   const [name,country,,price,,set] = player;
-  const marketPrice = iplMarketPrice(player);
   return '<div class="pool-row"><div><strong>' + name + '</strong><small>Lot ' + (lot+1) + ' · ' + set +
     ' · ' + playerCategory(player) + ' · ' + country + (player[8] ? ' · Prev. ' + player[8] : '') +
-    '</small><small>' + statSummary(player) + '</small></div><b>' + format(price) + '<small>' +
-    ratingLabel(player) + '</small><small>' + (marketPrice ? format(marketPrice) + ' IPL value' : 'Game reserve used') + '</small></b></div>';
+    '</small></div><b>' + format(price) + '</b></div>';
 }
 
 function renderPool(resetScroll = false) {
@@ -419,11 +409,35 @@ function renderReport(view = report) {
     (room.status === 'finished' ? '<p class="result-callout">Open Results to see every squad and its playing XI.</p>' : room.events.slice(0,12).map(feedItem).join(''));
 }
 
+function ratedPlayerRow(player, duty, rating, salePrice = '') {
+  return '<div class="lineup-row rated-player"><div><strong>' + player[0] + '</strong><small>' + duty +
+    ' · ' + statSummary(player) + '</small><small>Performance ' + rating.performance.toFixed(2) +
+    '/5 · Track record ' + rating.trackRecord.toFixed(2) + '/2.5 · Demand ' + rating.demand.toFixed(2) +
+    '/2.5</small></div><b>' + rating.total.toFixed(2) + '/10' + (rating.provisional ? '<small>Provisional</small>' : '') +
+    (salePrice ? '<small>' + salePrice + '</small>' : '') + '</b></div>';
+}
+
+function renderRatingList() {
+  if (room.status !== 'finished') return;
+  const query = $('rating-search').value.trim().toLowerCase();
+  const rows = poolFor(room).filter(player => player[0].toLowerCase().includes(query))
+    .map(player => ({player,rating:playerRatingParts(player)}))
+    .sort((a,b) => b.rating.total - a.rating.total || a.player[0].localeCompare(b.player[0]));
+  $('stats-items').innerHTML = '<p class="results-method">IPL match records from 2022–26. Published IPL prices are used as a proxy for demand.</p>' +
+    (rows.length ? rows.map(({player,rating}) => ratedPlayerRow(player,player[2],rating)).join('') :
+      '<p class="empty">No players match your search.</p>');
+}
+
 function renderStats() {
   const items = $('stats-items');
+  const finished = room.status === 'finished';
+  if (!finished && statsView === 'ratings') statsView = 'upcoming';
   for (const button of document.querySelectorAll('[data-stats]')) {
+    if (button.dataset.stats === 'ratings') button.hidden = !finished;
     button.setAttribute('aria-pressed',button.dataset.stats === statsView);
   }
+  $('rating-search-wrap').hidden = statsView !== 'ratings';
+  if (statsView === 'ratings') return renderRatingList();
   if (statsView !== 'upcoming') {
     items.innerHTML = renderReport(statsView);
     return;
@@ -445,7 +459,7 @@ function showSale(result) {
   clearTimeout(saleTimeout);
   clearTimeout(strikeTimeout);
   screen.style.setProperty('--sold-team',team[2]);
-  $('sale-gavel').innerHTML = thunderHammer();
+  $('sale-gavel').innerHTML = gavelMarkup();
   $('sale-hero').innerHTML = '<span class="sale-label">SOLD</span>' + crest(team) +
     '<h2>' + player[0] + '</h2><p>Sold to <strong>' + team[1] + '</strong> for</p><b>' +
     format(result.price) + '</b>';
@@ -650,6 +664,16 @@ $('table-details').onclick = event => {
   $('table-dialog').close();
   openResults(inspected);
 };
+$('finished-player-ratings').onclick = () => {
+  $('results-dialog').close();
+  $('rating-search').value = '';
+  statsView = 'ratings';
+  $('stats-open').click();
+};
+$('rating-search').oninput = () => {
+  renderRatingList();
+  $('stats-items').scrollTop = 0;
+};
 $('stats-open').onclick = () => {
   renderStats();
   $('stats-items').scrollTop = 0;
@@ -802,7 +826,6 @@ const online = onlineRooms({
     }
     const finished = snapshot.status === 'finished' && room.status !== 'finished';
     const finalSale = !newRoom && finished && snapshot.results.length > room.results.length;
-    const outbid = !newRoom && room.lead === myId && snapshot.lead && snapshot.lead !== myId && snapshot.lot === room.lot && snapshot.status === 'bidding';
     if (newRoom) {
       resetResults();
       saleKey = '';
@@ -815,7 +838,6 @@ const online = onlineRooms({
     live = true;
     if (finished) finishResults(finalSale && !reducedMotion.matches ? 3950 : 0);
     render();
-    if (outbid) reaction('🙃','Someone found a bigger wallet');
     if (!newRoom && !finished && latest?.n !== previousEvent) lotReaction(latest);
     if (finalSale) showSale(room.results.at(-1));
   },
@@ -1052,9 +1074,7 @@ setInterval(() => {
     render();
   } else if (room.status === 'bidding' && now >= nextBot) {
     nextBot = now + 2200 + Math.random()*1800;
-    const wasLeading = room.lead === myId;
     if (practiceBid(room,now)) {
-      if (wasLeading && room.lead !== myId) reaction('🙃','Someone found a bigger wallet');
       sound('bid');
       render();
     }

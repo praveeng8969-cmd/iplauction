@@ -255,7 +255,6 @@ main.container > .dock { grid-row: 4; min-height: 0; margin: 9px 0 max(9px,env(s
 .activity-body { min-height: 0; max-height: none; flex: 1 1 auto; }
 .room-bar { margin-bottom: 8px; }
 #panel-toggle { display: none; }
-.stage-stat { font-size: 11px; margin-top: 3px; color: #c2cfe1; }
 .pool-tools { display: flex; gap: 6px; padding: 6px 12px 0; }
 .pool-tools input { flex: 1; min-width: 0; width: 100%; }
 .pool-tools select { width: min(42%,120px); }
@@ -302,7 +301,6 @@ dialog { max-height: min(90dvh, 720px); overflow-y: auto; }
   .table-pin { height: clamp(29px,6dvh,45px); }
   .scene-caption { display: none; }
   .auctioneer { margin-top: 3px; padding-block: 3px; }
-  .stage-stat { display: none; }
   .activity .panel-head { display: none; }
   .activity .tabs { margin-top: 5px; }
 }
@@ -500,41 +498,8 @@ main.container#auction-shell { grid-template-rows: auto minmax(0,1fr) auto; }
   .table-pin:hover .team-placard { transform: translate3d(0,-15%,30px) rotateX(0) rotateY(-5deg); }
 }
 
-/* Three bevelled faces and a short wrapped grip give the hammer its silhouette. */
-.hammer-model { display: block; position: relative; width: 2.6em; height: 2.38em; }
-.hammer-head {
-  position: absolute; z-index: 2; top: .25em; left: .11em;
-  width: 2.14em; height: .92em; border-radius: .09em;
-  background: linear-gradient(171deg,#d9f3ff 0%,#8daabb 17%,#4e6381 59%,#2a3a54);
-  box-shadow: inset 0 .10em #bbcfe8,inset 0 -.10em #1b263e;
-  border: .035em solid #6c849f;
-}
-.hammer-head::before,.hammer-head::after { content: ''; position: absolute; }
-.hammer-head::before {
-  inset: -.23em -.24em auto .05em; height: .22em;
-  clip-path: polygon(9% 0,93% 0,100% 100%,0 100%);
-  background: linear-gradient(95deg,#738aa8,#e7fbff 44%,#a4bdd2);
-}
-.hammer-head::after {
-  top: -.02em; bottom: -.01em; left: 100%; width: .27em;
-  clip-path: polygon(0 0,100% 0,100% 79%,0 100%);
-  background: linear-gradient(115deg,#8098b5,#314661 49%,#6690b1);
-}
-.hammer-inlay {
-  position: absolute; inset: .19em .2em; border: .035em solid #d7ebff70; border-radius: .06em;
-  background: linear-gradient(135deg,transparent 47%,#e1f6ff9c 48%,#e1f6ff9c 51%,transparent 52%) center / .28em .28em no-repeat,
-    linear-gradient(45deg,transparent 47%,#e1f6ff9c 48%,#e1f6ff9c 51%,transparent 52%) center / .28em .28em no-repeat;
-}
-.hammer-grip {
-  position: absolute; z-index: 1; top: 1em; left: .97em; width: .44em; height: 1.14em;
-  border: .055em solid #566279; border-radius: .07em;
-  background: repeating-linear-gradient(-24deg,#253047 0 .09em,#634039 .1em .16em,#9b7164 .17em .19em);
-  box-shadow: inset -.07em 0 #141b3099;
-}
-.hammer-strap {
-  position: absolute; top: 1.98em; left: 1.12em; width: .49em; height: .35em;
-  border: .07em solid #875e53; border-radius: 45% 70% 65% 40%; transform: rotate(28deg);
-}
+.hammer-model { display: block; width: 2.6em; height: 2.38em; object-fit: contain; }
+
 .table-gavel { position: absolute; z-index: 3; right: -3%; bottom: 13%; font-size: clamp(11px,1.7vw,23px); pointer-events: none; perspective: 240px; }
 .table-gavel .hammer-model { transform: rotate(-21deg); filter: drop-shadow(0 3px 3px #000c); animation: bid-gavel .68s cubic-bezier(.2,.7,.2,1) both; }
 @keyframes bid-gavel {
@@ -547,9 +512,9 @@ main.container#auction-shell { grid-template-rows: auto minmax(0,1fr) auto; }
 .sale-strike { width: min(58vw,450px); height: min(59vh,530px); position: absolute; left: 50%; top: 50%; translate: -50% -50%; pointer-events: none; perspective: 700px; animation: strike-stage 1.08s both; }
 .strike-platform {
   height: 14%; width: 55%; position: absolute; top: 60%; left: 22.5%;
-  background: radial-gradient(ellipse at 44% 38%,#728dac,#26334a 73%);
-  border: 2px solid #9fb4ce; border-radius: 50%;
-  box-shadow: 0 9px 0 -1px #182439,0 17px 22px #070a13;
+  background: radial-gradient(ellipse at 44% 38%,#aa7144,#4b2a18 73%);
+  border: 2px solid #aa774d; border-radius: 50%;
+  box-shadow: 0 9px 0 -1px #2f190e,0 17px 22px #070a13;
   transform: rotateX(36deg);
 }
 .sale-gavel { position: absolute; left: 50%; top: 59%; translate: -47% -40%; font-size: clamp(44px,10vw,102px); animation: sell-gavel .9s cubic-bezier(.26,.65,.29,1) both; }
@@ -588,13 +553,6 @@ main.container#auction-shell { grid-template-rows: auto minmax(0,1fr) auto; }
   .sale-strike { display: none; }
 }
 
-.strike-lightning { position: absolute; inset: -20% -30% 15%; pointer-events: none; filter: drop-shadow(0 0 12px #5bbaff); animation: thunder-impact .48s .57s ease-out both; }
-.strike-lightning::before, .strike-lightning::after {
-  content: ''; position: absolute; inset: 0; background: #dcf6ff;
-  clip-path: polygon(61% 0,48% 30%,57% 31%,46% 55%,53% 55%,49% 79%,58% 49%,52% 50%,65% 26%,55% 26%,68% 0);
-}
-.strike-lightning::after { transform: scale(.62,.72) rotate(32deg); opacity: .6; transform-origin: 53% 71%; }
-@keyframes thunder-impact { 0% { opacity: 0; } 18% { opacity: 1; } 37%,100% { opacity: 0; } }
 
 #auction-shell, .in-auction .top-inner {
   width: min(100% - max(24px,env(safe-area-inset-left) + env(safe-area-inset-right) + 16px),1540px);
@@ -810,3 +768,10 @@ main.container#auction-shell { grid-template-rows: auto minmax(0,1fr) auto; }
   .chat-composer { gap: 4px; padding-inline: 6px; }
   .chat-composer button { min-height: 44px !important; }
 }
+
+
+#finished-player-ratings { min-height: 40px; margin-bottom: 9px; }
+.rating-search { margin-bottom: 7px; }
+.rating-search input { width: 100%; min-height: 42px; font-size: 16px; }
+.rated-player small { line-height: 1.4; }
+.rated-player b small { text-align: right; }

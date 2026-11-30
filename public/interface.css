@@ -108,7 +108,6 @@ main#auction-shell.container { grid-template-rows: minmax(0,1fr) auto; padding-t
 .stage-board h2 { font: 760 clamp(24px,4vw,51px)/1.02 var(--title); letter-spacing: -.038em; margin: 7px 0 5px; }
 .player-meta { color: #d0d6e2; font-size: 13px; }
 .stage-note { margin-top: 8px; color: var(--muted); font-size: 12px; line-height: 1.4; }
-.stage-stat { color: #aab5c7; }
 .price-row {
   grid-template-columns: minmax(0,1.55fr) minmax(0,.9fr) minmax(0,.85fr); align-items: start; gap: 6px;
   padding: 10px 0; margin-top: 12px; border-top-color: #323f51;
@@ -230,7 +229,6 @@ dialog { background: #151d28; border-color: #455168; }
 }
 @media (max-height:640px) and (orientation:portrait) {
   #auction-shell .hall { gap: 6px; }
-  #auction-shell .stage-stat { display: none; }
   .stage-board h2 { margin-block: 5px 3px; }
   .hall .table-pin { height: 49px; padding-bottom: 4px; }
   .hall .table-pin .team-placard .crest { width: 17px; }

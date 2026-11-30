@@ -114,7 +114,6 @@
   <div class="sale-strike" aria-hidden="true">
     <div class="strike-platform"></div>
     <div class="strike-ring"></div>
-    <div class="strike-lightning"></div>
     <div class="sale-gavel" id="sale-gavel"></div>
   </div>
   <div class="sale-hero" id="sale-hero"></div>
@@ -122,7 +121,11 @@
 <dialog id="stats-dialog" aria-labelledby="stats-title">
   <div class="dialog-heading"><h2 id="stats-title">Auction stats</h2><button class="icon-button close" type="button" aria-label="Close auction stats">×</button></div>
   <div class="stats-tabs" aria-label="Choose auction stats">
-    <button type="button" class="secondary" data-stats="upcoming">Upcoming</button><button type="button" class="secondary" data-stats="sold">Sold</button><button type="button" class="secondary" data-stats="unsold">Unsold</button><button type="button" class="secondary" data-stats="teams">Balances</button><button type="button" class="secondary" data-stats="overview">Awards</button>
+    <button type="button" class="secondary" data-stats="upcoming">Upcoming</button><button type="button" class="secondary" data-stats="sold">Sold</button><button type="button" class="secondary" data-stats="unsold">Unsold</button><button type="button" class="secondary" data-stats="teams">Balances</button><button type="button" class="secondary" data-stats="overview">Awards</button><button type="button" class="secondary" data-stats="ratings" hidden>Player ratings</button>
+  </div>
+  <div id="rating-search-wrap" class="rating-search" hidden>
+    <label class="sr-only" for="rating-search">Search final player ratings</label>
+    <input id="rating-search" type="search" placeholder="Find a player" autocomplete="off">
   </div>
   <div id="stats-items"></div>
 </dialog>
@@ -152,7 +155,8 @@
 </dialog>
 <dialog id="results-dialog" aria-labelledby="results-title">
   <div class="dialog-heading"><h2 id="results-title">Auction results</h2><button class="icon-button close" aria-label="Close results">×</button></div>
-  <p class="results-method">IPL performance 60% · Playing XI composition 40%</p>
+  <p class="results-method">Player ratings 60% · Playing XI composition 40%</p>
+  <button class="secondary" id="finished-player-ratings" type="button">View all player ratings</button>
   <p id="no-winner" class="result-reason" hidden>No team fielded an eligible playing XI.</p>
   <div id="results-list" aria-label="Final standings"></div>
   <div id="results-team" tabindex="-1"></div>
