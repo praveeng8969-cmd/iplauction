@@ -13,7 +13,20 @@
 <header class="topbar">
   <div class="container top-inner">
     <div class="wordmark"><span class="logo" aria-hidden="true"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"><path d="m14 7 3 3M8 13l3 3m-2-2 5-5m-7 2 6-6 3 3-6 6zm6 6 6-6-3-3-6 6zm-1-3 7 7M3 21h9"/></svg></span><span>The Auction Floor<small>CRICKET DRAFT</small></span></div>
-    <div class="top-actions"><button id="panel-toggle" type="button" class="secondary" aria-pressed="false" hidden>Players &amp; info</button><span class="practice" id="mode-label" hidden><i></i> Practice room</span><button class="secondary room-open" id="rooms-open" hidden>Home</button><button id="stats-open" class="icon-button" type="button" hidden aria-label="Auction stats" title="Auction stats" aria-haspopup="dialog"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 4v16h16M8 16v-4m5 4V7m5 9v-6"/></svg></button><button id="sound" class="icon-button" hidden aria-label="Enable auction sounds" aria-pressed="false"></button><button id="restart" class="icon-button restart" hidden aria-label="Start a new auction"></button></div>
+    <nav class="top-actions" aria-label="Auction navigation">
+      <button id="panel-toggle" type="button" class="secondary" aria-pressed="false" hidden>Players</button>
+      <button id="chat-open" type="button" class="secondary" aria-pressed="false" hidden><span id="chat-label">Chat</span><span id="chat-open-unread" class="unread-dot" aria-label="Unread messages" hidden></span></button>
+      <button id="stats-open" class="secondary" type="button" hidden aria-label="Auction stats" aria-haspopup="dialog"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 4v16h16M8 16v-4m5 4V7m5 9v-6"/></svg><span>Stats</span></button>
+      <details class="auction-menu" id="auction-menu" hidden>
+        <summary class="secondary">More <span aria-hidden="true">⌄</span></summary>
+        <div class="auction-menu-items">
+          <button class="text-button" id="rooms-open">Home</button>
+          <button class="text-button" id="sound" aria-pressed="false">Sound off</button>
+          <button class="text-button" id="restart" hidden>New auction</button>
+          <button class="text-button" id="settings-open" hidden>Room settings</button>
+        </div>
+      </details>
+    </nav>
   </div>
 </header>
 <main class="room-home" id="room-home" aria-labelledby="home-title">
@@ -42,8 +55,8 @@
 
 <main class="container" id="auction-shell" hidden>
   <section id="room-bar" class="room-bar" aria-label="Online room controls" hidden>
-    <div class="room-bar-info"><small>ROOM CODE</small><strong id="room-code-view"></strong><button id="copy-invite" class="secondary">Copy invite</button><a id="whatsapp-invite" class="secondary share-whatsapp" target="_blank" rel="noopener noreferrer">Share on WhatsApp</a></div>
-    <div class="room-bar-options"><span id="room-seats"></span><button class="secondary" id="settings-open" hidden>Settings</button><button class="primary" id="host-action" hidden></button><button class="secondary" id="finish-auction" hidden>Finish</button></div>
+    <div class="room-bar-info"><strong id="room-code-view" aria-label="Room code"></strong><span id="room-seats"></span></div>
+    <div class="room-bar-options"><button id="share-room" class="secondary" aria-haspopup="dialog">Invite</button><button class="primary" id="host-action" hidden></button><button class="secondary" id="finish-auction" hidden>Finish</button></div>
   </section>
   <div class="arena">
     <section class="hall" id="hall" aria-label="Interactive auction hall">
@@ -55,7 +68,7 @@
     </section>
     <aside class="activity" aria-label="Auction information">
       <div class="panel-head"><span class="panel-symbol" id="activity-icon" aria-hidden="true"></span><h2>Room activity</h2></div>
-      <div class="tabs" aria-label="Information view"><button id="feed-tab" aria-pressed="true">Auction</button><button id="pool-tab" aria-pressed="false">Upcoming</button><button id="squad-tab" aria-pressed="false">My squad</button><button id="chat-tab" aria-pressed="false" hidden>Chat<span id="unread" hidden></span></button></div>
+      <div class="tabs" aria-label="Information view"><button id="feed-tab" aria-pressed="true">Auction</button><button id="pool-tab" aria-pressed="false">Upcoming</button><button id="squad-tab" aria-pressed="false">Squad</button><button id="chat-tab" aria-pressed="false" hidden>Chat<span id="unread" hidden></span></button></div>
       <div id="report-tools" class="report-tools"><label for="report-view" class="sr-only">Auction report</label><select id="report-view"><option value="overview">Live feed & awards</option><option value="sold">Sold players</option><option value="unsold">Unsold players</option><option value="teams">Team balances</option></select></div>
       <div id="pool-tools" class="pool-tools" hidden><label for="player-search" class="sr-only">Search players</label><input id="player-search" type="search" placeholder="Search name, country, set" autocomplete="off"><label for="player-role" class="sr-only">Slot category</label><select id="player-role"><option value="">All categories</option></select><label for="player-set" class="sr-only">Auction set</label><select id="player-set"><option value="">All sets</option></select></div>
       <div id="activity-body" class="activity-body"></div>
@@ -98,6 +111,11 @@
 </dialog>
 <dialog id="table-dialog"><div class="dialog-heading"><div id="table-title"></div><button class="icon-button close" aria-label="Close table details">×</button></div><div id="table-details"></div></dialog>
 <dialog id="setup-dialog"><div class="dialog-heading"><div><div class="eyebrow">PRACTICE ROOM</div><h2>Choose your franchise</h2></div><button class="icon-button close" aria-label="Close team picker">×</button></div><p>Take a table and bid against nine computer-controlled teams.</p><div id="team-picker" class="team-picker"></div><button id="start" class="primary">Start auction</button></dialog>
+<dialog id="invite-dialog" aria-labelledby="invite-title">
+  <div class="dialog-heading"><h2 id="invite-title">Invite friends</h2><button class="icon-button close" type="button" aria-label="Close invite">×</button></div>
+  <p>Room code <strong id="invite-code"></strong></p>
+  <div class="invite-actions"><button id="copy-invite" class="secondary">Copy link</button><a id="whatsapp-invite" class="secondary share-whatsapp" target="_blank" rel="noopener noreferrer">Share on WhatsApp</a></div>
+</dialog>
 <dialog id="settings-dialog" aria-labelledby="settings-title">
   <div class="dialog-heading"><div><div class="eyebrow">HOST CONTROLS</div><h2 id="settings-title">Auction settings</h2></div><button class="icon-button close" aria-label="Close settings">×</button></div>
   <form id="settings-form">

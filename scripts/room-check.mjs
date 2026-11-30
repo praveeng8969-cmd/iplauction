@@ -4,7 +4,7 @@ import worker from '../dist/server/index.js';
 import { bid as placeBid, currentPool, lotCount, makeRoom, nextBid, playerAt, players, squadLimit, teams } from '../public/game.js';
 
 import { giphyIdFromLink } from '../public/stickers.js';
-import { bestXI, auctionHighlights } from '../public/scoring.js';
+import { bestXI, auctionHighlights, playerRating, iplMarketPrice } from '../public/scoring.js';
 
 const origin = 'http://localhost:4173';
 const env = {DB:localDatabase(),GUEST_SESSION_KEY:'local-integration-test-key'};
@@ -131,6 +131,16 @@ assert.equal(auctionHighlights(room).best.team,'CHE');
 assert.equal(squadLimit(room),13);
 assert.equal((await call(path+'/pause',{cookie:host,data:{}})).status,200);
 assert.equal((await (await call(path+'/finish',{cookie:host,data:{}})).json()).room.status,'finished');
+
+const player = name => players.find(entry => entry[0] === name);
+const kohli = player('Virat Kohli');
+const bumrah = player('Jasprit Bumrah');
+assert.equal(iplMarketPrice(kohli),2100);
+assert.equal(iplMarketPrice(bumrah),1800);
+assert.ok(playerRating(kohli) > playerRating([...kohli.slice(0,6),[35,85,95,19,0,0,0]]));
+assert.ok(playerRating(kohli) > playerRating(['No market match',...kohli.slice(1)]));
+assert.ok(playerRating(bumrah) > playerRating([...bumrah.slice(0,6),[52,19,28,3,12,1209,2100]]));
+assert.ok(players.every(entry => playerRating(entry) >= 0 && playerRating(entry) <= 10));
 
 const gradeRoom = makeRoom('900901','practice','CHE','Host',0);
 const fixed = [

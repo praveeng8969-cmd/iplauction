@@ -57,10 +57,12 @@ export function onlineRooms({onRoom,onPractice,notify,crest}) {
     $('resume-room').hidden = !active;
     if (!active) return;
     const {room,isHost} = active;
-    $('room-code-view').textContent = room.code;
+    $('room-code-view').textContent = $('invite-code').textContent = room.code;
     const text = 'Join my IPL auction. Room code: ' + room.code + '\n' + inviteUrl(room.code);
     $('whatsapp-invite').href = 'https://wa.me/?text=' + encodeURIComponent(text);
-    $('room-seats').textContent = Object.keys(room.seats).length + ' / ' + seatsTotal + ' tables seated' + (isHost ? ' · Host' : '') + (room.status === 'waiting' && Object.keys(room.seats).length < 2 ? ' · 2 needed to start' : '');
+    const seated = Object.keys(room.seats).length;
+    $('room-seats').textContent = seated + '/' + seatsTotal + ' seated' +
+      (room.status === 'waiting' && seated < 2 ? ' · 2 to start' : '');
     $('settings-open').hidden = !isHost || room.status !== 'waiting';
     $('host-action').disabled = room.status === 'waiting' && Object.keys(room.seats).length < 2;
     $('finish-auction').hidden = !isHost || room.status !== 'paused';
@@ -130,7 +132,9 @@ export function onlineRooms({onRoom,onPractice,notify,crest}) {
     $('auction-shell').hidden = false;
     document.body.classList.add('in-auction');
     $('panel-toggle').hidden = false;
-    for (const id of ['rooms-open','sound','restart','stats-open','mode-label']) $(id).hidden = false;
+    for (const id of ['stats-open','auction-menu']) $(id).hidden = false;
+    $('restart').hidden = !!active;
+    $('chat-open').hidden = !active;
   }
 
   function enter(snapshot) {
@@ -217,7 +221,8 @@ export function onlineRooms({onRoom,onPractice,notify,crest}) {
     $('auction-shell').hidden = true;
     document.body.classList.remove('in-auction');
     $('panel-toggle').hidden = true;
-    for (const id of ['rooms-open','sound','restart','stats-open','mode-label']) $(id).hidden = true;
+    for (const id of ['chat-open','stats-open','auction-menu']) $(id).hidden = true;
+    $('auction-menu').open = false;
     $('resume-room').hidden = !active;
     ready = false;
     setMode(code ? 'join' : 'create');
@@ -297,9 +302,11 @@ export function onlineRooms({onRoom,onPractice,notify,crest}) {
     if (await command('finish')) $('finish-dialog').close();
     button.disabled = false;
   };
+  $('share-room').onclick = () => $('invite-dialog').showModal();
   $('copy-invite').onclick = async () => {
     try {
       await navigator.clipboard.writeText(inviteUrl(active.room.code));
+      $('invite-dialog').close();
       notify('Room invite copied.');
     } catch {
       notify('Share room code ' + active.room.code + '.');

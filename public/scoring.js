@@ -1,24 +1,44 @@
 import { playerAt, roleGroup, roster } from './game.js';
 
-const clamp = (value,min,max) => Math.max(min,Math.min(max,value));
+import { marketValues } from './market-values.js';
 
-export function playerRating(player) {
-  const stats = player[6];
-  if (!stats) return 5;
-  const [matches,runs,balls,outs,wickets,legal,conceded] = stats;
-  const batting = 5 + Math.min(1,balls/200) * clamp(
-    (runs / Math.max(outs,1) - 25) / 11 + (100 * runs / Math.max(balls,1) - 130) / 25 + (runs/matches - 15) / 14,
-    -3,5
-  );
-  const bowling = 5 + Math.min(1,legal/180) * clamp(
-    (wickets * 24 / Math.max(legal,1) - 0.95) * 3 + (9 - conceded * 6 / Math.max(legal,1)) * 1.3,
-    -3,5
-  );
+const clamp = (value,min,max) => Math.max(min,Math.min(max,value));
+const scale = (value,low,high) => clamp((value - low) / (high - low),0,1);
+const playerKey = name => name.normalize('NFKD').toLowerCase().replace(/[^a-z0-9]/g,'');
+
+export function iplMarketPrice(player) {
+  return marketValues[playerKey(player[0])] ?? null;
+}
+
+function performanceRating(player) {
+  if (!player[6]) return 5;
+  const [matches,runs,balls,outs,wickets,legal,conceded] = player[6];
+  // Small samples start near the role baseline and earn more weight with playing time.
+  const battingImpact = .4 * scale(runs / Math.max(outs,1),12,48)
+    + .35 * scale(100 * runs / Math.max(balls,1),95,175)
+    + .25 * scale(runs / Math.max(matches,1),5,42);
+  const bowlingImpact = .45 * scale(24 * wickets / Math.max(legal,1),.35,1.65)
+    + .4 * scale(6 * conceded / Math.max(legal,1),11.5,6.8)
+    + .15 * scale(legal / Math.max(matches,1),4,21);
+  const batting = 4.5 + Math.min(1,balls / 650) * (2 + 7 * battingImpact - 4.5);
+  const bowling = 4.5 + Math.min(1,legal / 500) * (2 + 7 * bowlingImpact - 4.5);
+
   switch (roleGroup(player[2])) {
     case 'bowler': return bowling;
-    case 'all-rounder': return .55 * Math.max(batting,bowling) + .45 * Math.min(batting,bowling);
+    case 'all-rounder': {
+      const volume = Math.min(balls,legal);
+      const secondSkill = scale(Math.min(batting,bowling),4.5,8) * scale(volume,0,250);
+      return Math.max(batting,bowling) + secondSkill;
+    }
     default: return batting;
   }
+}
+
+export function playerRating(player) {
+  const price = iplMarketPrice(player) ?? player[3];
+  // Log scaling reflects market demand without giving record fees outsize influence.
+  const market = 2 + 8 * scale(Math.log(price),Math.log(30),Math.log(2000));
+  return .85 * performanceRating(player) + .15 * market;
 }
 
 export function statSummary(player) {
@@ -79,7 +99,7 @@ export function auctionHighlights(room) {
   for (const entry of room.results) {
     if (!entry.team) continue;
     const player = playerAt(room,entry.lot);
-    const value = playerRating(player) / Math.sqrt(entry.price / 100);
+    const value = performanceRating(player) / Math.sqrt(entry.price / 100);
     const result = {...entry,player,value};
     if (!highest || entry.price > highest.price) highest = result;
     if (player[6] && (!best || value > best.value)) best = result;
