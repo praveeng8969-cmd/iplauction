@@ -1,7 +1,7 @@
 import { teams, poolFor, lotCount, playerCategory, duration, lotDuration, lotBase, mysteryLot, playerAt, squadLimit, earnedBonus, format, makeRoom, balance, roster, nextBid, bid, advance, practiceBid } from './game.js';
 import { onlineRooms } from './rooms.js';
 import { giphyIdPattern, stickers, stickerLimit } from './stickers.js';
-import { featuredGifs, gifCategories, gifMedia, giphySearchResults } from './gifs.js';
+import { featuredGifs, gifCategories, separateGifPacks, gifMedia, giphySearchResults } from './gifs.js';
 import { finalStandings, statSummary, playerRating, iplMarketPrice, auctionHighlights } from './scoring.js';
 
 const $ = id => document.getElementById(id);
@@ -54,6 +54,7 @@ let pendingSticker = null;
 let gifRequest;
 let gifConfig;
 let gifChoices = [];
+let selectedGifCategory = '';
 let bidInFlight = false;
 let panelOpen = false;
 let standings = [];
@@ -497,8 +498,9 @@ function renderChat() {
     } else if (typeof entry.gif === 'string' && giphyIdPattern.test(entry.gif)) {
       const image = document.createElement('img');
       image.className = 'chat-sticker';
-      image.src = gifMedia(entry.gif,reducedMotion.matches ? '200w_s.gif' : '200w.gif');
-      image.alt = 'GIPHY reaction from ' + entry.name;
+      const still = entry.gifStill === true;
+      image.src = gifMedia(entry.gif,still || reducedMotion.matches ? '200w_s.gif' : '200w.gif');
+      image.alt = (still ? 'GIPHY picture from ' : 'GIPHY reaction from ') + entry.name;
       image.referrerPolicy = 'no-referrer';
       image.loading = 'lazy';
       content.append(image);
@@ -905,7 +907,8 @@ function showMoreGifs() {
     button.onclick = async () => {
       const code = room.code;
       button.disabled = true;
-      const sent = await online.command('chat',{gif:id});
+      const gifStill = separateGifPacks.has(selectedGifCategory) && $('gif-as-picture').checked;
+      const sent = await online.command('chat',gifStill ? {gif:id,gifStill} : {gif:id});
       button.disabled = false;
       if (sent && room.code === code && button.isConnected && !$('gif-tray').hidden) {
         closeGifTray();
@@ -918,6 +921,9 @@ function showMoreGifs() {
 }
 
 function highlightGifCategory(category) {
+  selectedGifCategory = category;
+  $('gif-picture-option').hidden = !separateGifPacks.has(category);
+  $('gif-as-picture').checked = category === 'After Dark';
   for (const button of $('gif-categories').children) {
     button.setAttribute('aria-pressed',button.dataset.category === category);
   }
@@ -935,6 +941,7 @@ $('gif-categories').replaceChildren(...['',...gifCategories].map(category => {
   button.type = 'button';
   button.className = 'secondary';
   button.dataset.category = category;
+  button.classList.toggle('gif-mature-pack',separateGifPacks.has(category));
   button.textContent = category || 'All';
   button.onclick = () => browseGifs(category);
   return button;
@@ -969,6 +976,10 @@ $('giphy-search').onsubmit = async event => {
   const request = new AbortController();
   gifRequest = request;
   const query = $('giphy-query').value.trim();
+  if (separateGifPacks.has(selectedGifCategory)) {
+    const matches = featuredGifs(query,reducedMotion.matches,selectedGifCategory);
+    return showGifs(matches,matches.length ? 'Tap to send' : 'No matches in ' + selectedGifCategory);
+  }
   if (!query) return browseGifs();
   highlightGifCategory('');
   const local = featuredGifs(query,reducedMotion.matches);

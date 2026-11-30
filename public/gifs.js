@@ -3,6 +3,7 @@ import { giphyIdPattern } from './stickers.js';
 import { featuredCollections } from './gif-collections.js';
 
 export const gifCategories = Object.keys(featuredCollections);
+export const separateGifPacks = new Set(['Dark Humor','After Dark']);
 const featured = [];
 // Rotate through categories so the first page contains a mix of GIFs.
 const collectionSize = Math.max(...Object.values(featuredCollections).map(list => list.length));
@@ -21,7 +22,7 @@ export function gifMedia(id, rendition = 'giphy.gif') {
 export function featuredGifs(query = '', still = false, category = '') {
   const words = normalize(query).match(/[\p{L}\p{M}\p{N}]+/gu) ?? [];
   return featured.filter(([group,,title,tags]) => {
-    if (category && category !== group) return false;
+    if (category ? category !== group : separateGifPacks.has(group)) return false;
     const searchable = normalize([group,title,tags].join(' '));
     return words.every(word => searchable.includes(word));
   }).map(([,id,title]) => ({id,title,preview:gifMedia(id,still ? '200w_s.gif' : '200w.webp')}));

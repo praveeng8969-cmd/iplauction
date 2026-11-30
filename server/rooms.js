@@ -85,7 +85,8 @@ function makeChange(room,user,command,data,now) {
     if (room.chat.some(entry => entry.team === team && now-entry.at < 1200)) {
       return error('Wait a moment before sending another message.',429);
     }
-    const content = image ? {image} : sticker ? {sticker} : gif ? {gif} : {message};
+    const gifContent = data.gifStill === true ? {gif,gifStill:true} : {gif};
+    const content = image ? {image} : sticker ? {sticker} : gif ? gifContent : {message};
     room.chat.push({id:++room.chatId,team,name:room.seats[team],...content,at:now});
     if (room.chat.length > 100) room.chat.shift();
     return true;

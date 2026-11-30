@@ -127,6 +127,12 @@ for (const term of ['dance','pokemon','birthday','vadivelu','gaming','money']) a
 assert.ok(gifCategories.every(category => featuredGifs('',false,category).length > 0));
 assert.equal(featuredGifs('kohli',false,'Animals').length,0);
 assert.deepEqual(featuredGifs('no matching gif'),[]);
+const darkPicks = featuredGifs('',false,'Dark Humor');
+const afterDark = featuredGifs('',false,'After Dark');
+assert.ok(darkPicks.some(({title}) => title === 'Coffin dance'));
+assert.ok(afterDark.some(({title}) => title.includes('wink')));
+assert.equal(featuredGifs('coffin').length,0);
+assert.ok(featuredGifs('coffin',false,'Dark Humor').length);
 const remotePreview = 'https://media1.giphy.com/media/' + featured.id + '/200w.webp?cid=test';
 assert.deepEqual(giphySearchResults([{id:featured.id,title:'Cricket',
   images:{fixed_width:{webp:remotePreview}}}]),[{id:featured.id,title:'Cricket',preview:remotePreview}]);
@@ -137,6 +143,14 @@ const {room:gifRoom}=await (await call('/api/rooms',{cookie:host,data:{team:'CHE
 const gifResponse=await call('/api/rooms/'+gifRoom.code+'/chat',{cookie:host,data:{gif:featured.id}});
 assert.equal(gifResponse.status,200);
 assert.equal((await gifResponse.json()).room.chat.at(-1).gif,featured.id);
+const gifPath = '/api/rooms/'+gifRoom.code;
+assert.equal((await call(gifPath+'/join',{cookie:friend,data:{team:'MUM',name:'Photo guest'}})).status,200);
+const pictureResponse = await call(gifPath+'/chat',{cookie:friend,data:{gif:afterDark[0].id,gifStill:true}});
+assert.equal(pictureResponse.status,200);
+const gifHistory = (await (await call(gifPath,{cookie:host})).json()).room.chat;
+assert.equal(gifHistory.at(-2).gifStill,undefined);
+assert.equal(gifHistory.at(-1).gif,afterDark[0].id);
+assert.equal(gifHistory.at(-1).gifStill,true);
 assert.equal(auctionHighlights(room).highest.team,'CHE');
 assert.equal(auctionHighlights(room).best.team,'CHE');
 assert.equal(squadLimit(room),13);

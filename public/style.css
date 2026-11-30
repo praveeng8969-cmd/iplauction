@@ -790,6 +790,9 @@ main.container#auction-shell { grid-template-rows: auto minmax(0,1fr) auto; }
 .gif-categories button { flex: none; min-height: 32px; padding: 4px 8px; white-space: nowrap; font-size: 11px; }
 .gif-categories button:focus-visible { outline-offset: -2px; }
 .gif-categories button[aria-pressed=true] { color: var(--gold); border-color: var(--gold); }
+.gif-categories .gif-mature-pack { border-color: #935f7c; }
+.gif-picture-option { display: flex; align-items: center; gap: 6px; min-height: 32px; font-size: 12px; color: var(--ink); }
+.gif-picture-option input { width: 15px; height: 15px; accent-color: var(--gold); }
 #gif-more { width: 100%; min-height: 38px; margin-top: 6px; font-size: 12px; }
 .gif-meta { min-height: 26px; display: flex; justify-content: space-between; align-items: center; gap: 5px; padding-block: 4px;
   color: var(--muted); font-size: 11px; }
