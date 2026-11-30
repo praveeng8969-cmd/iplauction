@@ -83,9 +83,9 @@ export function onlineRooms({onRoom,onPractice,notify,crest}) {
 
   function queuePoll(delay) {
     clearTimeout(timer);
-    if (!active || active.room.status === 'finished') return;
+    if (!active) return;
     const phase = active.room.status;
-    const regular = document.hidden ? 20000 : phase === 'bidding' || phase === 'result' ? 1450 : 4200;
+    const regular = document.hidden ? 20000 : phase === 'finished' ? 8000 : phase === 'bidding' || phase === 'result' ? 1450 : 4200;
     const retry = Math.min(30000,1500 * 2 ** failedPolls);
     timer = setTimeout(poll,failedPolls ? retry : delay ?? regular);
   }
