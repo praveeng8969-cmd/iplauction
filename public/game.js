@@ -1,3 +1,5 @@
+import { auctionPlayers } from './players.js';
+
 export const teams = [
   ['CHE','Chennai Super Kings','#f6c54d'], ['MUM','Mumbai Indians','#65a9ff'],
   ['BLR','Royal Challengers Bengaluru','#f6757f'], ['KOL','Kolkata Knight Riders','#b192ff'],
@@ -6,7 +8,7 @@ export const teams = [
   ['GUJ','Gujarat Titans','#d8b888'], ['LUC','Lucknow Super Giants','#81d5ff']
 ];
 
-export const players = [
+const legacyPlayers = [
   ['Arjun Mehra','India','All-rounder',200,'AM','Marquee'],
   ['Liam Cartwright','England','Fast bowler',200,'LC','Marquee'],
   ['Kabir Rao','India','Wicketkeeper',150,'KR','Marquee'],
@@ -29,19 +31,22 @@ export const players = [
 
 export const duration = 20000;
 export const purse = 12000;
-export const maxSquad = 8;
+export const maxSquad = 13;
+export const players = auctionPlayers;
+export const poolFor = room => room.pool === 'ipl-2026' ? auctionPlayers : legacyPlayers;
+export const lotCount = room => poolFor(room).length;
 export const varietyBonus = 500;
 export function playerAt(room,lot=room.lot) {
   if (room.catalog) return room.catalog[lot];
-  return players[room.order?.[lot] ?? lot];
+  return poolFor(room)[room.order?.[lot] ?? lot];
 }
 export const lotBase = room => playerAt(room)?.[3] ?? room.base;
 export const lotDuration = room => (room.settings?.seconds ?? duration / 1000) * 1000;
-export const squadLimit = room => room.settings?.squad ?? maxSquad;
+export const squadLimit = () => maxSquad;
 export const mysteryLot = (room, lot = room.lot) => Boolean(room.settings?.mystery && [4, 9, 14].includes(lot));
 
-function roleGroup(label) {
-  if (label.includes('bowler')) return 'bowler';
+export function roleGroup(label) {
+  if (label.toLowerCase().includes('bowler')) return 'bowler';
   if (label.toLowerCase().includes('keeper')) return 'keeper';
   return label === 'All-rounder' ? 'all-rounder' : 'batter';
 }
@@ -59,7 +64,7 @@ export function addEvent(room, event) {
 }
 
 export function makeRoom(code, mode, team, name, now) {
-  const room = {code, mode, status:'waiting', lot:0, deadline:null, nextAt:null, lead:null, price:0,
+  const room = {code, mode, pool:'ipl-2026', status:'waiting', lot:0, deadline:null, nextAt:null, lead:null, price:0,
     seats:{[team]:name}, host:team, events:[], eventId:0, results:[], raised:[]};
   addEvent(room,{kind:'room'});
   if (mode === 'practice') startLot(room, now);
@@ -117,7 +122,8 @@ export function advance(room, now) {
     return true;
   }
   if (room.status === 'result' && now >= room.nextAt) {
-    if (room.lot === players.length - 1) {
+    const seated = Object.keys(room.seats);
+    if (room.lot === lotCount(room) - 1 || (room.mode === 'online' && seated.every(id => roster(room,id).length >= maxSquad))) {
       room.status = 'finished';
       room.nextAt = null;
       addEvent(room,{kind:'finish'});
@@ -136,7 +142,7 @@ export function practiceBid(room, now, random = Math.random) {
   const next = nextBid(room);
   const choices = teams.filter(([team], index) => {
     if (team === room.host || team === room.lead) return false;
-    const limit = players[room.lot][3] + 50 + (index * 83 + room.lot * 111) % 525;
+    const limit = lotBase(room) + 50 + (index * 83 + room.lot * 111) % 525;
     return next <= limit && next <= balance(room,team) && roster(room,team).length < maxSquad;
   });
   if (!choices.length) return false;

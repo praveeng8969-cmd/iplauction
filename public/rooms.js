@@ -57,6 +57,7 @@ export function onlineRooms({onRoom,onPractice,notify,crest}) {
     $('room-seats').textContent = Object.keys(room.seats).length + ' / ' + seatsTotal + ' tables seated' + (isHost ? ' · Host' : '') + (room.status === 'waiting' && Object.keys(room.seats).length < 2 ? ' · 2 needed to start' : '');
     $('settings-open').hidden = !isHost || room.status !== 'waiting';
     $('host-action').disabled = room.status === 'waiting' && Object.keys(room.seats).length < 2;
+    $('finish-auction').hidden = !isHost || room.status !== 'paused';
     $('host-action').hidden = !isHost || room.status === 'finished';
     const actions = {waiting:['Start auction','start'],bidding:['Pause','pause'],result:['Pause','pause'],paused:['Resume','resume']};
     const action = actions[room.status];
@@ -244,6 +245,13 @@ export function onlineRooms({onRoom,onPractice,notify,crest}) {
   };
   $('back-practice').onclick = goPractice;
   $('host-action').onclick = event => command(event.currentTarget.dataset.command);
+  $('finish-auction').onclick = () => $('finish-dialog').showModal();
+  $('confirm-finish').onclick = async event => {
+    const button = event.currentTarget;
+    button.disabled = true;
+    if (await command('finish')) $('finish-dialog').close();
+    button.disabled = false;
+  };
   $('copy-invite').onclick = async () => {
     const url = new URL('/',location.origin);
     url.searchParams.set('room',active.room.code);
@@ -258,6 +266,7 @@ export function onlineRooms({onRoom,onPractice,notify,crest}) {
     const form = $('settings-form');
     for (const [key,value] of Object.entries(active.room.settings)) {
       const control = form.elements.namedItem(key);
+      if (!control) continue;
       if (control.type === 'checkbox') control.checked = value;
       else control.value = value;
     }
@@ -268,8 +277,8 @@ export function onlineRooms({onRoom,onPractice,notify,crest}) {
     const form = event.currentTarget;
     const submit = form.querySelector('button[type=submit]');
     submit.disabled = true;
-    const {seconds,purse,squad,mystery,bonus} = form.elements;
-    if (await command('settings',{seconds:Number(seconds.value),purse:Number(purse.value),squad:Number(squad.value),mystery:mystery.checked,bonus:bonus.checked})) {
+    const {seconds,purse,mystery,bonus} = form.elements;
+    if (await command('settings',{seconds:Number(seconds.value),purse:Number(purse.value),mystery:mystery.checked,bonus:bonus.checked})) {
       $('settings-dialog').close();
       notify('Auction settings saved.');
     }

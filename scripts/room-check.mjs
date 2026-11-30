@@ -1,7 +1,9 @@
 import assert from 'node:assert/strict';
 import { localDatabase } from './database.mjs';
 import worker from '../dist/server/index.js';
-import { nextBid, playerAt, teams } from '../public/game.js';
+import { bid as placeBid, lotCount, makeRoom, nextBid, playerAt, players, squadLimit, teams } from '../public/game.js';
+
+import { bestXI } from '../public/scoring.js';
 
 const origin = 'http://localhost:4173';
 const env = {DB:localDatabase(),GUEST_SESSION_KEY:'local-integration-test-key'};
@@ -88,4 +90,25 @@ for (const [team] of teams.slice(1)) {
 assert.equal((await call(joinPath,{cookie:outsider,data:{team:'CHE',name:'Eleventh player'}})).status,409);
 const fullState = await (await call('/api/rooms/'+full.room.code,{cookie:host})).json();
 assert.equal(Object.keys(fullState.room.seats).length,10);
+assert.equal(lotCount(room),369);
+assert.equal(squadLimit(room),13);
+assert.equal((await call(path+'/pause',{cookie:host,data:{}})).status,200);
+assert.equal((await (await call(path+'/finish',{cookie:host,data:{}})).json()).room.status,'finished');
+
+const gradeRoom = makeRoom('900901','practice','CHE','Host',0);
+const fixed = [
+  ...players.filter(([ ,country,role]) => country === 'India' && role === 'Wicketkeeper').slice(0,1),
+  ...players.filter(([ ,country,role]) => country === 'India' && role === 'Batter').slice(0,4),
+  ...players.filter(([ ,country,role]) => country === 'India' && role === 'Bowler').slice(0,5),
+  ...players.filter(([ ,country,role]) => country === 'India' && role === 'All-rounder').slice(0,3),
+];
+gradeRoom.results = fixed.map((player,index) => ({lot:players.indexOf(player),team:'CHE',price:100,index}));
+const lineup = bestXI(gradeRoom,'CHE');
+assert.equal(lineup.entries.length,11);
+assert.equal(lineup.valid,true);
+assert.ok(lineup.score > 0 && lineup.score <= 10);
+assert.match(placeBid(gradeRoom,'CHE',nextBid(gradeRoom),1),/full/);
+gradeRoom.results = gradeRoom.results.slice(1);
+assert.equal(bestXI(gradeRoom,'CHE').valid,false);
+console.log('Passed 369-player pool, 13-player cap, host finishing and XI scoring.');
 console.log('Passed guest sessions, room capacity, host controls, chat, bid concurrency, mystery reveal and same-device recovery.');

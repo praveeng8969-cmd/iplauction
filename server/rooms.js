@@ -1,7 +1,7 @@
-import { teams, players, playerAt, lotBase, mysteryLot, makeRoom, startLot, addEvent, bid, advance } from '../public/game.js';
+import { teams, poolFor, lotCount, playerAt, lotBase, mysteryLot, makeRoom, startLot, addEvent, bid, advance } from '../public/game.js';
 
 export const roomCode = /^\d{6}$/;
-export const defaults = {seconds:20,purse:12000,squad:8,mystery:true,bonus:true};
+export const defaults = {seconds:20,purse:12000,mystery:true,bonus:true};
 export const json = (data,status=200) => Response.json(data,{
   status,headers:{'Cache-Control':'no-store','X-Content-Type-Options':'nosniff'}
 });
@@ -13,7 +13,7 @@ function snapshot(room,user) {
   const {owner,members,order,...shared} = room;
   const catalog = Object.fromEntries(room.results.map(({lot}) => [lot,playerAt(room,lot)]));
   if (room.status !== 'waiting' && !mysteryLot(room)) catalog[room.lot] = playerAt(room);
-  if (room.status !== 'waiting' && room.lot + 1 < players.length && !mysteryLot(room,room.lot + 1)) {
+  if (room.status !== 'waiting' && room.status !== 'finished' && room.lot + 1 < lotCount(room) && !mysteryLot(room,room.lot + 1)) {
     catalog[room.lot + 1] = playerAt(room,room.lot + 1);
   }
   return {room:{...shared,catalog,base:lotBase(room)}, team:getTeam(room,user), isHost:owner === user.subject, serverNow:Date.now()};
@@ -21,10 +21,10 @@ function snapshot(room,user) {
 
 function settingsFrom(data) {
   if (!data || typeof data !== 'object') return null;
-  const {seconds,purse,squad,mystery,bonus} = data;
+  const {seconds,purse,mystery,bonus} = data;
   if (![10,15,20,30,45].includes(seconds) || ![8000,10000,12000,15000].includes(purse) ||
-    ![4,6,8,10].includes(squad) || typeof mystery !== 'boolean' || typeof bonus !== 'boolean') return null;
-  return {seconds,purse,squad,mystery,bonus};
+    typeof mystery !== 'boolean' || typeof bonus !== 'boolean') return null;
+  return {seconds,purse,mystery,bonus};
 }
 
 function displayName(value) {
@@ -78,7 +78,7 @@ function makeChange(room,user,command,data,now) {
     const problem = bid(room,team,data.amount,now);
     return problem ? error(problem,409) : true;
   }
-  if (!['settings','start','pause','resume'].includes(command)) return error('Unknown room action.',404);
+  if (!['settings','start','pause','resume','finish'].includes(command)) return error('Unknown room action.',404);
   if (user.subject !== room.owner) return error('Only the room host can do that.',403);
   if (command === 'settings') {
     if (room.status !== 'waiting') return error('Settings are locked after the auction starts.',409);
@@ -91,13 +91,27 @@ function makeChange(room,user,command,data,now) {
     if (room.status !== 'waiting') return error('The auction has already started.',409);
     if (Object.keys(room.members).length < 2) return error('Seat at least two franchises before starting.',409);
     if (room.settings.mystery) {
-      room.order = players.map((_,index) => index);
+      room.order = poolFor(room).map((_,index) => index);
       for (let i=room.order.length-1;i>0;i--) {
         const j = crypto.getRandomValues(new Uint32Array(1))[0] % (i+1);
         [room.order[i],room.order[j]] = [room.order[j],room.order[i]];
       }
     }
     startLot(room,now);
+    return true;
+  }
+  if (command === 'finish') {
+    if (room.status !== 'paused') return error('Pause the auction before finishing it.',409);
+    if (room.pause?.phase === 'bidding' && room.lead) {
+      room.status = 'bidding';
+      room.deadline = now;
+      advance(room,now);
+    }
+    room.status = 'finished';
+    room.deadline = null;
+    room.nextAt = null;
+    delete room.pause;
+    addEvent(room,{kind:'finish'});
     return true;
   }
   if (command === 'pause') {

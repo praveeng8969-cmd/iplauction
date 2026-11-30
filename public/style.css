@@ -258,3 +258,81 @@ input:focus-visible, select:focus-visible, a:focus-visible { outline: 2px solid 
   .wordmark .logo { display: none; }
   .dock-actions button { padding-inline: 6px; }
 }
+
+/* Keep the auction controls visible while long lists scroll inside their panel. */
+body { height: 100dvh; min-height: 0; display: flex; flex-direction: column; overflow: hidden; }
+.topbar { flex: none; }
+main.container { flex: 1 1 auto; min-height: 0; display: grid; grid-template-rows: auto auto minmax(0,1fr) auto; }
+main.container > .arena { grid-row: 3; min-height: 0; }
+main.container > .dock { grid-row: 4; min-height: 0; margin: 9px 0 max(9px,env(safe-area-inset-bottom)); }
+.intro { padding: 11px 0; }
+.intro h1 { margin: 2px 0; font-size: clamp(28px,3.7vw,51px); }
+.intro .eyebrow, .intro p { display: none; }
+.arena { align-items: stretch; }
+.hall, .activity { min-height: 0; }
+.hall { height: 100%; }
+.activity { margin: 0; }
+.activity-body { min-height: 0; max-height: none; flex: 1 1 auto; }
+.room-bar { margin-bottom: 8px; }
+#panel-toggle { display: none; }
+.stage-stat { font-size: 11px; margin-top: 3px; color: #c2cfe1; }
+.pool-tools { display: flex; gap: 6px; padding: 6px 12px 0; }
+.pool-tools input { flex: 1; min-width: 0; width: 100%; }
+.pool-tools select { width: min(42%,120px); }
+.pool-tools input, .pool-tools select { padding: 7px; }
+.pool-row, .lineup-row { min-width: 0; display: grid; grid-template-columns: minmax(0,1fr) auto; align-items: start; gap: 8px; border-bottom: 1px solid var(--line,#314257); padding: 8px 0; font-size: 13px; }
+.pool-row small,.lineup-row small,.rank-team small { display: block; color: #adbcd0; font-size: 11px; margin-top: 2px; }
+.pool-row b,.lineup-row b,.rank-team b { color: var(--gold); font-size: 12px; white-space: nowrap; }
+.pool-count { font-size: 11px; color: #bacce3; }
+.pool-pagination { display: flex; align-items: center; justify-content: space-between; gap: 5px; padding-top: 10px; font-size: 12px; }
+.pool-pagination button { padding: 4px 8px; min-height: 32px; }
+.list-heading { font-size: 13px; margin: 9px 0 2px; }
+.score-card { background: #142338; border: 1px solid #455975; border-radius: 9px; padding: 9px; margin: 4px 0; color: #d5e0ef; }
+.score-card div { display: flex; flex-wrap: wrap; align-items: baseline; justify-content: space-between; gap: 4px; }
+.score-card strong { font-size: 23px; color: var(--gold); }
+.score-card span,.score-card small { font-size: 11px; }
+.rank-team { border-radius: 8px; border: 1px solid #374a62; background: #1b2a3c; width: 100%; display: grid; grid-template-columns: auto auto 1fr auto; align-items: center; gap: 6px; margin: 5px 0; padding: 6px 7px; text-align: left; font-size: 12px; }
+.rank-team .crest { width: 24px; height: 24px; }
+.rank-team b { text-align: right; }
+#confirm-finish { margin-top: 12px; }
+dialog { max-height: min(90dvh, 720px); overflow-y: auto; }
+@media (max-width: 1020px) {
+  .tabs button { padding-inline: 6px; }
+}
+@media (max-width: 760px) {
+  main.container > .arena { display: grid; grid-template-columns: minmax(0,1fr); }
+  .arena .activity { display: none; }
+  .arena.show-panel .hall { display: none; }
+  .arena.show-panel .activity { display: flex; }
+  #panel-toggle { display: inline-flex; align-items: center; }
+  .intro { gap: 5px; padding: 6px 0; }
+  .intro h1 { font-size: clamp(23px, 5vw, 33px); }
+  .view-switch button { padding: 5px 6px; min-height: 32px; font-size: 12px; }
+  main.container > .dock { position: static; }
+  .settings-row { grid-template-columns: repeat(2,minmax(0,1fr)); }
+  .pool-tools input,.pool-tools select { font-size: 16px; }
+}
+@media (max-width: 480px) {
+  .intro { align-items: center; justify-content: space-between; }
+  .intro h1 { font-size: 23px; }
+  .intro .view-switch { margin-left: auto; }
+  .tables { inset: 61% 3% 7%; }
+  .room-bar { padding: 5px 8px; gap: 3px; }
+  .room-bar button { min-height: 33px; padding: 3px 6px; }
+  .room-bar-options { gap: 5px; flex: 1 1 auto; justify-content: flex-start; }
+  .room-bar-options span { font-size: 11px; }
+  #view-label, .live { font-size: 9px; letter-spacing: .07em; }
+  .stage { top: 12%; }
+  .stage-board h2 { font-size: clamp(21px,6vw,28px); }
+  .table-pin { height: clamp(33px,7dvh,48px); }
+  .hall:has(.lobby-stage) .tables { inset-block-start: 53%; }
+}
+@media (max-height: 630px) {
+  .tables { inset-block-start: 64%; }
+  .table-pin { height: clamp(29px,6dvh,45px); }
+  .scene-caption { display: none; }
+  .auctioneer { margin-top: 3px; padding-block: 3px; }
+  .stage-stat { display: none; }
+  .activity .panel-head { display: none; }
+  .activity .tabs { margin-top: 5px; }
+}

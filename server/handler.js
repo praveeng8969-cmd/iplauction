@@ -51,7 +51,7 @@ async function roomRequest(request,store,path,method,user) {
   if (!match) return json({error:'Page not found.'},404);
   const [,code,command='state'] = match;
   if (method === 'GET' && ['state','lookup'].includes(command)) return handleRoom(store,user,code,command,{});
-  if (method === 'POST' && ['join','settings','start','bid','chat','pause','resume'].includes(command)) {
+  if (method === 'POST' && ['join','settings','start','bid','chat','pause','resume','finish'].includes(command)) {
     const data = await getBody(request);
     return data ? handleRoom(store,user,code,command,data) : json({error:'Invalid request.'},400);
   }

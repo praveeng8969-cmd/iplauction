@@ -19,11 +19,11 @@
 <main class="container">
   <section class="intro">
     <div><div class="eyebrow"><span></span> FRANCHISE AUCTION</div><h1>The Auction Hall</h1><p>Take your seat. Raise your paddle. Build your squad.</p></div>
-    <div class="view-switch" aria-label="Auction view"><button type="button" id="hall-view" aria-pressed="true">Hall view</button><button type="button" id="table-view" aria-pressed="false">Team table</button></div>
+    <div class="view-switch" aria-label="Auction view"><button type="button" id="hall-view" aria-pressed="true">Hall view</button><button type="button" id="table-view" aria-pressed="false">Team table</button><button type="button" id="panel-toggle" aria-pressed="false">Players &amp; info</button></div>
   </section>
   <section id="room-bar" class="room-bar" aria-label="Online room controls" hidden>
     <div class="room-bar-info"><small>ROOM CODE</small><strong id="room-code-view"></strong><button id="copy-invite" class="secondary">Copy invite</button></div>
-    <div class="room-bar-options"><span id="room-seats"></span><button class="secondary" id="settings-open" hidden>Settings</button><button class="primary" id="host-action" hidden></button></div>
+    <div class="room-bar-options"><span id="room-seats"></span><button class="secondary" id="settings-open" hidden>Settings</button><button class="primary" id="host-action" hidden></button><button class="secondary" id="finish-auction" hidden>Finish</button></div>
   </section>
   <div class="arena">
     <section class="hall" id="hall" aria-label="Interactive auction hall">
@@ -36,7 +36,8 @@
     </section>
     <aside class="activity" aria-label="Auction information">
       <div class="panel-head"><span class="panel-symbol" id="activity-icon" aria-hidden="true"></span><h2>Room activity</h2></div>
-      <div class="tabs" aria-label="Information view"><button id="feed-tab" aria-pressed="true">Bid feed</button><button id="squad-tab" aria-pressed="false">My squad</button><button id="chat-tab" aria-pressed="false" hidden>Chat<span id="unread" hidden></span></button></div>
+      <div class="tabs" aria-label="Information view"><button id="feed-tab" aria-pressed="true">Bids</button><button id="pool-tab" aria-pressed="false">Players</button><button id="squad-tab" aria-pressed="false">Playing XI</button><button id="chat-tab" aria-pressed="false" hidden>Chat<span id="unread" hidden></span></button></div>
+      <div id="pool-tools" class="pool-tools" hidden><label for="player-search" class="sr-only">Search players</label><input id="player-search" type="search" placeholder="Search name, country, set" autocomplete="off"><label for="player-role" class="sr-only">Player role</label><select id="player-role"><option value="">All roles</option><option>Batter</option><option>Bowler</option><option>All-rounder</option><option>Wicketkeeper</option></select></div>
       <div id="activity-body" class="activity-body"></div>
       <form class="chat-composer" id="chat-form" hidden><label for="chat-message" class="sr-only">Message</label><input id="chat-message" name="message" maxlength="500" placeholder="Message the room" autocomplete="off" required><button class="primary" type="submit">Send</button></form>
       <div class="upcoming" id="upcoming"></div>
@@ -74,12 +75,16 @@
     <div class="settings-row">
       <label>Bid timer<select name="seconds"><option value="10">10 seconds · fast</option><option value="15">15 seconds</option><option value="20">20 seconds</option><option value="30">30 seconds</option><option value="45">45 seconds</option></select></label>
       <label>Team purse<select name="purse"><option value="8000">₹80 Cr</option><option value="10000">₹100 Cr</option><option value="12000">₹120 Cr</option><option value="15000">₹150 Cr</option></select></label>
-      <label>Squad limit<select name="squad"><option>4</option><option>6</option><option>8</option><option>10</option></select></label>
     </div>
     <label class="setting-toggle"><input type="checkbox" name="mystery"><span><strong>Mystery lots</strong><small>Three surprise players are revealed when their lots close.</small></span></label>
     <label class="setting-toggle"><input type="checkbox" name="bonus"><span><strong>Variety bonus</strong><small>Earn ₹5 Cr once when your squad covers three roles.</small></span></label>
-    <button class="primary" type="submit">Save settings</button>
+    <p>Each franchise can sign up to 13 players.</p><button class="primary" type="submit">Save settings</button>
   </form>
+</dialog>
+<dialog id="finish-dialog" aria-labelledby="finish-title">
+  <div class="dialog-heading"><h2 id="finish-title">Finish the auction?</h2><button class="icon-button close" aria-label="Cancel finishing">×</button></div>
+  <p>Any leading bid on the paused lot will be awarded. Then every enrolled team receives its final XI score.</p>
+  <button class="primary" id="confirm-finish">Finish and show scores</button>
 </dialog>
 <div id="toast" role="status"></div>
 </body>
