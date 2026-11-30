@@ -243,14 +243,17 @@ main.container > .dock { grid-row: 4; min-height: 0; margin: 9px 0 max(9px,env(s
 .activity-body { min-height: 0; max-height: none; flex: 1 1 auto; }
 .room-bar { margin-bottom: 8px; }
 #panel-toggle { display: none; }
-.pool-tools { display: flex; gap: 6px; padding: 6px 12px 0; }
-.pool-tools input { flex: 1; min-width: 0; width: 100%; }
-.pool-tools select { width: min(42%,120px); }
-.pool-tools input, .pool-tools select { padding: 7px; }
+.pool-tools { padding: 6px 12px 0; }
+.pool-tools input { min-width: 0; width: 100%; padding: 7px; }
 .pool-row, .lineup-row { min-width: 0; display: grid; grid-template-columns: minmax(0,1fr) auto; align-items: start; gap: 8px; border-bottom: 1px solid var(--line,#314257); padding: 8px 0; font-size: 13px; }
 .pool-row small,.lineup-row small,.rank-team small { display: block; color: #adbcd0; font-size: 11px; margin-top: 2px; }
 .pool-row b,.lineup-row b,.rank-team b { color: var(--gold); font-size: 12px; white-space: nowrap; }
-.pool-count { font-size: 11px; color: #bacce3; }
+.upcoming-list-head {
+  display: flex; justify-content: space-between; gap: 8px; padding: 9px 0 6px;
+  border-bottom: 1px solid var(--edge); color: var(--muted); font-size: 11px;
+}
+.upcoming-row { align-items: center; padding-block: 9px; }
+.upcoming-row b { font-variant-numeric: tabular-nums; }
 .pool-pagination { display: flex; align-items: center; justify-content: space-between; gap: 5px; padding-top: 10px; font-size: 12px; }
 .pool-pagination button { padding: 4px 8px; min-height: 32px; }
 .list-heading { font-size: 13px; margin: 9px 0 2px; }
@@ -270,7 +273,7 @@ dialog { max-height: min(90dvh, 720px); overflow-y: auto; }
   #panel-toggle { display: inline-flex; align-items: center; }
   main.container > .dock { position: static; }
   .settings-row { grid-template-columns: repeat(2,minmax(0,1fr)); }
-  .pool-tools input,.pool-tools select { font-size: 16px; }
+  .pool-tools input { font-size: 16px; }
 }
 @media (max-width: 480px) {
   .tables { inset: 61% 3% 7%; }
@@ -345,9 +348,6 @@ dialog { max-height: min(90dvh, 720px); overflow-y: auto; }
 .sale-banner b { font-size: 12px; margin-left: auto; white-space: nowrap; }
 .report-tools { padding: 6px 12px 0; }
 .report-tools select { width: 100%; font-size: 13px; }
-.pool-tools { display: grid; grid-template-columns: 1fr 1fr; }
-.pool-tools input { grid-column: 1/-1; }
-.pool-tools select { width: 100%; min-width: 0; }
 .report-team { display: grid; grid-template-columns: 26px 1fr auto; align-items: center; gap: 7px; border-bottom: 1px solid #314257; padding: 6px 0; font-size: 12px; }
 .report-team .crest { width: 26px; height: 26px; }
 .report-team small { display: block; color: #acbdd2; }

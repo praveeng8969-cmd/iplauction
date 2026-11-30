@@ -51,7 +51,6 @@ let drawRoom;
 let drawnLot;
 let drawTimeout;
 const reducedMotion = matchMedia('(prefers-reduced-motion: reduce)');
-let setOptionsPool;
 let pendingSticker = null;
 let gifRequest;
 let gifConfig;
@@ -372,39 +371,25 @@ function upcomingSchedule() {
   return poolFor(room).slice(start).map((player,index) => ({lot:start+index,player}));
 }
 
-function upcomingRow({lot,player}) {
-  if (!player) return '<div class="pool-row">Lot ' + (lot+1) + ' · Mystery player</div>';
-  const [name,country,,price,,set] = player;
-  return '<div class="pool-row"><div><strong>' + name + '</strong><small>Lot ' + (lot+1) + ' · ' + set +
-    ' · ' + playerCategory(player) + ' · ' + country + (player[8] ? ' · Prev. ' + player[8] : '') +
-    '</small></div><b>' + format(price) + '</b></div>';
+function upcomingList(rows, empty) {
+  if (!rows.length) return '<p class="empty">' + empty + '</p>';
+  return '<div class="upcoming-list-head"><span>Player</span><span>Base price</span></div>' +
+    rows.map(({player}) => '<div class="pool-row upcoming-row"><strong>' + (player?.[0] ?? 'Mystery player') +
+      '</strong><b>' + (player ? format(player[3]) : '—') + '</b></div>').join('');
 }
 
 function renderPool(resetScroll = false) {
-  const all = poolFor(room);
   const start = room.status === 'waiting' ? 0 : room.lot+1;
-  const schedule = upcomingSchedule();
   const query = $('player-search').value.trim().toLowerCase();
-  if (setOptionsPool !== room.pool) {
-    setOptionsPool = room.pool;
-    $('player-set').replaceChildren(new Option('All sets',''),...[...new Set(all.map(player => player[5]))].map(set => new Option(set,set)));
-    const categories = new Map(all.map(player => [player[7] ?? player[2],playerCategory(player)]));
-    $('player-role').replaceChildren(new Option('All categories',''),...[...categories].map(([code,name]) => new Option(name,code)));
-  }
-  const selectedSet = $('player-set').value;
-  const role = $('player-role').value;
-  const rows = schedule.filter(({player}) => player ?
-    (!role || (player[7] ?? player[2]) === role) && (!selectedSet || player[5] === selectedSet) &&
-    (!query || [player[0],player[1],player[5],playerCategory(player),player[7] ?? '',player[8] ?? ''].some(field => field.toLowerCase().includes(query))) :
-    !role && !selectedSet && !query);
+  const rows = upcomingSchedule().filter(({player}) => !query ||
+    (player?.[0] ?? 'Mystery player').toLowerCase().includes(query));
   const pageSize = 25;
   poolPage = Math.min(poolPage,Math.max(1,Math.ceil(rows.length/pageSize)));
-  const key = [room.code,room.status === 'finished',start,query,role,selectedSet,poolPage].join(':');
+  const key = [room.code,room.status === 'finished',start,query,poolPage].join(':');
   if (key === poolRendered) return;
   poolRendered = key;
   const current = rows.slice((poolPage-1)*pageSize,poolPage*pageSize);
-  $('activity-body').innerHTML = '<p class="pool-count">' + rows.length + ' upcoming · IPL 2022–26 stats</p>' +
-    (current.length ? current.map(upcomingRow).join('') : '<p class="empty">No upcoming players match your filters.</p>') +
+  $('activity-body').innerHTML = upcomingList(current,query ? 'No matching players.' : 'No upcoming players.') +
     (rows.length > pageSize ? '<div class="pool-pagination"><button class="secondary" data-pool-page="' + (poolPage-1) + '"' +
       (poolPage === 1 ? ' disabled' : '') + '>Previous</button><span>' + poolPage + ' / ' + Math.ceil(rows.length/pageSize) +
       '</span><button class="secondary" data-pool-page="' + (poolPage+1) + '"' +
@@ -474,9 +459,7 @@ function renderStats() {
     items.innerHTML = renderReport(statsView);
     return;
   }
-  const rows = upcomingSchedule();
-  items.innerHTML = '<p class="pool-count">' + rows.length + ' upcoming lots</p>' +
-    (rows.length ? rows.map(upcomingRow).join('') : '<p class="empty">No upcoming lots.</p>');
+  items.innerHTML = upcomingList(upcomingSchedule(),'No upcoming players.');
 }
 
 function showSale(result) {
@@ -622,7 +605,7 @@ function renderActivity() {
     $('upcoming').innerHTML = '<small>UP NEXT</small><strong>Mystery player</strong><span>Revealed when the lot closes</span>';
   } else {
     $('upcoming').innerHTML = next
-      ? '<small>UP NEXT</small><strong>' + next[0] + '</strong><span>' + next[2] + ' · ' + format(next[3]) + ' base</span>'
+      ? '<small>UP NEXT</small><strong>' + next[0] + '</strong><span>' + format(next[3]) + '</span>'
       : '<small>PLAYER POOL</small><strong>' + (room.status === 'finished' ? 'All lots closed' : 'Final lot on stage') + '</strong>';
   }
 }
@@ -746,9 +729,7 @@ document.addEventListener('click',event => {
 });
 narrowHall.addEventListener('change',syncNavigation);
 $('pool-tab').onclick = () => { tab = 'pool'; renderActivity(); };
-for (const id of ['player-search','player-role','player-set']) {
-  $(id).oninput = () => { poolPage = 1; renderPool(true); };
-}
+$('player-search').oninput = () => { poolPage = 1; renderPool(true); };
 $('activity-body').onclick = event => {
   const page = event.target.closest('[data-pool-page]');
   if (page) {
