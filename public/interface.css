@@ -122,35 +122,43 @@ main#auction-shell.container { grid-template-rows: minmax(0,1fr) auto; padding-t
 .timer-bar { margin-inline: calc(-1 * clamp(11px,2.35vw,24px)); background: #2a3546; }
 .timer-bar span { box-shadow: none; }
 
-.seating { min-height: 0; align-self: stretch; display: grid; align-content: center; grid-template-rows: auto auto; gap: 8px; }
-.seating h3 { font-size: 12px; font-weight: 680; color: #e6eaf0; text-shadow: 0 1px 4px #000; }
+.seating {
+  --crest-size: clamp(40px,6vw,74px);
+  --code-height: 15px;
+  --crest-gap: 6px;
+  --seat-size: calc(var(--crest-size) + var(--code-height) + var(--crest-gap));
+  min-height: 0; align-self: stretch; display: grid; align-content: center;
+}
 .hall .tables, .hall:has(.lobby-stage) .tables {
-  padding: 0; align-content: center; align-items: center; gap: 5px clamp(3px,1.2vw,15px);
-  grid-template-rows: repeat(2,minmax(0,auto));
+  padding: 0; align-content: center; grid-template-rows: repeat(2,var(--seat-size));
+  gap: clamp(12px,2.5vh,25px) clamp(3px,1.2vw,15px);
 }
 .hall .table-pin {
-  position: relative; width: 100%; min-width: 0; height: clamp(64px,11vh,102px); padding: 0; border: 0; border-radius: 8px;
-  display: grid; grid-template-columns: minmax(0,1fr); place-content: center; place-items: center;
-  gap: 3px; background: transparent; box-shadow: none; transform: none;
+  position: relative; width: 100%; height: var(--seat-size); min-width: 0; min-height: 44px; padding: 0; border: 0; border-radius: 8px;
+  display: grid; grid-template: var(--crest-size) var(--code-height) / minmax(0,1fr);
+  justify-items: center; align-items: center; row-gap: var(--crest-gap);
+  background: transparent; box-shadow: none; text-align: center;
 }
 .hall .table-pin:focus-visible { outline: 2px solid var(--gold); outline-offset: -1px; }
-.team-mark { position: relative; display: grid; place-items: center; }
+.team-mark { position: relative; display: grid; place-items: center; inline-size: var(--crest-size); block-size: var(--crest-size); }
 .hall .team-mark .crest {
-  width: clamp(40px,6vw,74px); height: auto; aspect-ratio: 1; min-height: 0;
-  filter: drop-shadow(0 3px 5px #000c); transition: transform .2s ease, filter .2s ease;
+  inline-size: 100%; block-size: 100%; min-height: 0; object-fit: contain;
+  filter: drop-shadow(0 3px 5px #000c); transition: filter .2s ease;
 }
-.table-code { color: #f3f2eb; text-shadow: 0 1px 4px #000; font-size: clamp(9px,1.2vw,13px); font-weight: 850; letter-spacing: .07em; }
+.table-code {
+  display: block; line-height: var(--code-height); color: #f3f2eb; text-shadow: 0 1px 4px #000;
+  font-size: clamp(9px,1.2vw,13px); font-weight: 850; letter-spacing: .07em;
+}
 .hall .table-pin[data-open=true] { opacity: .79; }
 .hall .table-pin[data-mine=true] .table-code { color: var(--team); }
 .hall .table-pin[data-leading=true] { z-index: 2; opacity: 1; }
 .hall .table-pin[data-leading=true] .crest {
-  transform: scale(1.11);
   filter: drop-shadow(0 0 7px var(--team)) drop-shadow(0 0 17px var(--team));
 }
 .hall .table-pin[data-leading=true] .table-code { color: var(--team); }
 @media (hover:hover) {
   .hall .table-pin:hover { opacity: 1; }
-  .hall .table-pin:not([data-leading=true]):hover .crest { transform: translateY(-2px); }
+  .hall .table-pin:not([data-leading=true]):hover .crest { filter: drop-shadow(0 0 5px var(--team)); }
 }
 
 .activity { border-color: var(--edge); background: #121922; border-radius: 12px; }
@@ -215,14 +223,12 @@ dialog { background: #151d28; border-color: #455168; }
   .room-bar-info strong { font-size: 13px; }
   .room-bar-info span { font-size: 10px; }
   .room-bar .secondary, .room-bar .primary { min-height: 42px; }
-  .hall .team-mark .crest { width: clamp(35px,11vw,51px); }
+  .seating { --crest-size: clamp(34px,11vw,49px); --crest-gap: 4px; }
 }
 @media (max-height:640px) and (orientation:portrait) {
   #auction-shell .hall { gap: 6px; }
   .stage-board h2 { margin-block: 5px 3px; }
-  .hall .table-pin { height: 53px; }
-  .hall .team-mark .crest { width: 35px; }
-  .seating h3 { font-size: 11px; }
+  .seating { --crest-size: 35px; --crest-gap: 3px; --code-height: 13px; }
 }
 @media (max-height:490px) and (orientation:landscape) {
   #auction-shell .hall { grid-template: auto minmax(0,1fr) / minmax(0,1fr) minmax(0,1.25fr); gap: 6px 10px; }
@@ -232,8 +238,7 @@ dialog { background: #151d28; border-color: #455168; }
   .stage .lobby-stage { padding-bottom: 8px; }
   .timer-bar { margin-inline: -9px; }
   .stage-board h2 { font-size: clamp(20px,3.7vw,30px); }
-  .hall .table-pin { height: 53px; }
-  .hall .team-mark .crest { width: 35px; }
+  .seating { --crest-size: 35px; --crest-gap: 3px; --code-height: 13px; }
   .in-auction #toast { inset: auto 8px 65px auto; }
 }
 @media (max-height:520px) and (orientation:portrait) {
