@@ -806,21 +806,33 @@ $('sound').onclick = async () => {
   sound('bid');
 };
 
-$('bid').onclick = async () => {
+function animateAcceptedBid(button) {
+  if (reducedMotion.matches) return;
+  button.animate([
+    {filter:'brightness(1)',boxShadow:'inset 0 1px #ffedc5,0 0 0 0 #f2bd70b3'},
+    {filter:'brightness(1.16)',boxShadow:'inset 0 1px #fff3dd,0 0 0 3px #f2bd70a0',offset:.31},
+    {filter:'brightness(1)',boxShadow:'inset 0 1px #ffedc5,0 0 0 8px #f2bd7000'}
+  ],{duration:380,easing:'ease-out'});
+}
+
+$('bid').onclick = async event => {
   if (room.status === 'finished') return openResults();
   if (bidInFlight) return;
   if (room.lead === myId) {
     if (shared()) online.refresh();
     return;
   }
+  const button = event.currentTarget;
   if (shared()) {
+    const {code,lot} = room;
     bidInFlight = true;
-    $('bid').setAttribute('aria-busy','true');
+    button.setAttribute('aria-busy','true');
     try {
-      await online.command('bid',{lot:room.lot,amount:nextBid(room)});
+      const accepted = await online.command('bid',{lot,amount:nextBid(room)});
+      if (accepted && room.code === code && room.lot === lot && !$('auction-shell').hidden) animateAcceptedBid(button);
     } finally {
       bidInFlight = false;
-      $('bid').removeAttribute('aria-busy');
+      button.removeAttribute('aria-busy');
     }
     return;
   }
@@ -830,6 +842,7 @@ $('bid').onclick = async () => {
   nextBot = Date.now() + 3500;
   sound('bid');
   render();
+  animateAcceptedBid(button);
 };
 $('pass').onclick = () => {
   if (!shared()) startClock();

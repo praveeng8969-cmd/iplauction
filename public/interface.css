@@ -174,7 +174,27 @@ main#auction-shell.container { grid-template-rows: minmax(0,1fr) auto; padding-t
 .my-table strong { font-size: 14px; }
 .my-stats { gap: 22px; }
 .my-stats strong { font-variant-numeric: tabular-nums; }
-.dock-actions #bid { min-height: 52px; font-size: clamp(16px,2vw,22px); }
+#auction-shell .dock-actions #bid {
+  position: relative; isolation: isolate; overflow: hidden; min-height: 58px;
+  min-width: clamp(135px,23vw,350px); padding-inline: clamp(10px,1.4vw,19px);
+  border: 1px solid #f3cc8b; border-radius: 10px;
+  background: linear-gradient(180deg,#f8cf8b,#edb76a 58%,#e8a957);
+  color: #211609; font-size: clamp(17px,2vw,23px); font-variant-numeric: tabular-nums;
+  box-shadow: inset 0 1px #ffedc5,0 3px 10px #0407108c;
+  transition: transform .16s ease,filter .16s ease;
+}
+#auction-shell .dock-actions #bid svg { display: block; flex: none; width: 17px; height: 17px; }
+#auction-shell .dock-actions #bid:enabled:active { transform: scale(.975); filter: brightness(.97); }
+#auction-shell .dock-actions #bid[aria-busy=true] { cursor: progress; }
+@media (hover:hover) {
+  #auction-shell .dock-actions #bid:enabled:hover { filter: brightness(1.07); }
+}
+@media (max-width:820px) {
+  #auction-shell .dock-actions #bid { min-width: 0; }
+}
+@media (max-height:490px) and (orientation:landscape) {
+  #auction-shell .dock-actions #bid { min-height: 54px; }
+}
 .dock-actions #pass { min-width: 60px; }
 
 dialog { background: #151d28; border-color: #455168; }

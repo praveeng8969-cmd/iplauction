@@ -37,7 +37,7 @@
 }
 .hall::after {
   grid-row: 3;
-  background-image: linear-gradient(#0409192e,#0409199e 42%,#050c1ad1),var(--venue-art);
+  background-image: linear-gradient(#04091947,#040919ad 42%,#050c1ad6),var(--venue-art);
   background-size: 100% 100%,var(--venue-width) 221.24%;
   background-position: center bottom;
 }
