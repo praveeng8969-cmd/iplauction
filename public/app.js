@@ -1,0 +1,437 @@
+import { teams, players, duration, lotDuration, lotBase, mysteryLot, playerAt, squadLimit, earnedBonus, format, makeRoom, balance, roster, nextBid, bid, advance, practiceBid } from './game.js';
+import { onlineRooms } from './rooms.js';
+
+const $ = id => document.getElementById(id);
+const gavel = '<path d="m8 13 5-5m-7 2 6-6 3 3-6 6zm5 5 6-6 3 3-6 6zm4 0 6 6M3 21h9"/>';
+const icons = {
+  gavel,
+  volume: '<path d="M11 5 6 9H3v6h3l5 4V5zM15 9a4 4 0 0 1 0 6m2.5-8.5a7 7 0 0 1 0 11"/>',
+  mute: '<path d="M11 5 6 9H3v6h3l5 4V5zm5 4 5 6m0-6-5 6"/>',
+  restart: '<path d="M4 11a8 8 0 1 1 2 6m-2-6V5m0 6h6"/>',
+  activity: '<path d="M3 12h4l2-5 4 10 2-5h6"/>'
+};
+function icon(name) {
+  return '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">' + icons[name] + '</svg>';
+}
+const teamById = Object.fromEntries(teams.map(team => [team[0],team]));
+function crest(team, describe = false) {
+  return '<img class="crest" src="./assets/teams/' + team[0].toLowerCase() + '.webp" alt="' +
+    (describe ? team[1] : '') + '">';
+}
+const color = team => 'style="--team:' + team[2] + '"';
+const stat = (label,value) => '<div><small>' + label + '</small><strong>' + value + '</strong></div>';
+let myId = 'CHE';
+let selected = myId;
+let viewedTeam = myId;
+let inspected = null;
+let room;
+let live = false;
+let view = 'hall';
+let tab = 'feed';
+let passed = false;
+let muted = true;
+let audio;
+let nextBot = 0;
+let toastTimer;
+let clockOffset = 0;
+let seenChat = 0;
+let renderedChat = null;
+const shared = () => room.mode === 'online';
+
+function reset() {
+  clockOffset = 0;
+  myId = selected;
+  viewedTeam = myId;
+  room = makeRoom('PRACTICE','practice',myId,'You',Date.now());
+  live = false;
+  passed = false;
+  view = 'hall';
+  tab = 'feed';
+  render();
+}
+
+function startClock() {
+  if (live) return;
+  live = true;
+  room.deadline = Date.now() + duration;
+  nextBot = Date.now() + 3700;
+}
+
+function sound(kind) {
+  if (muted || !audio || audio.state !== 'running') return;
+  const time = audio.currentTime;
+  const tone = audio.createOscillator();
+  const volume = audio.createGain();
+  tone.type = 'triangle';
+  tone.frequency.setValueAtTime(kind === 'bid' ? 620 : 150,time);
+  tone.frequency.exponentialRampToValueAtTime(kind === 'bid' ? 385 : 58,time + .15);
+  volume.gain.setValueAtTime(kind === 'bid' ? .10 : .23,time);
+  volume.gain.exponentialRampToValueAtTime(.001,time + .21);
+  tone.connect(volume).connect(audio.destination);
+  tone.start(time);
+  tone.stop(time + .22);
+}
+
+function speech() {
+  const team = teamById[room.lead];
+  if (room.status === 'finished') return 'The auction is closed.';
+  if (room.status === 'waiting') return 'The host starts the auction when the tables are ready.';
+  if (room.status === 'paused') return 'The host has paused the auction.';
+  if (room.status === 'result') return team ? 'Sold to ' + team[1] + ' for ' + format(room.price) + '!' : 'The player goes unsold.';
+  if (!live) return 'Raise your paddle to open the bidding.';
+  if (team) return format(room.price) + ' from ' + team[1] + '. Any advance?';
+  return 'Opening at ' + format(lotBase(room)) + '. Any bids?';
+}
+
+function renderStage() {
+  if (room.status === 'waiting') {
+    $('live').textContent = 'ROOM LOBBY';
+    $('stage').innerHTML = '<div class="stage-board lobby-stage"><div class="stage-set">AUCTION LOBBY</div>' +
+      '<h2>Take your seats</h2><div class="player-meta">' + Object.keys(room.seats).length +
+      ' of ' + teams.length + ' franchises seated</div></div><div class="auctioneer">' + icon('gavel') + ' ' + speech() + '</div>';
+    return;
+  }
+  const revealed = playerAt(room);
+  const [name,country,role,,,set] = revealed ?? ['Mystery player','','','','','Mystery'];
+  const base = lotBase(room);
+  const finished = room.status === 'finished';
+  const leadLabel = room.status === 'result' ? (room.lead ? 'SOLD FOR' : 'RESULT') : 'CURRENT BID';
+  const lead = room.lead ? format(room.price) : (room.status === 'result' ? 'Unsold' : '—');
+  $('live').innerHTML = live && room.status === 'bidding' ? '<i></i> BIDDING LIVE' : finished ? 'COMPLETE' : room.status === 'result' ? 'LOT CLOSED' : room.status === 'paused' ? 'PAUSED' : 'READY TO BID';
+  $('stage').innerHTML = '<div class="stage-board"><div class="stage-set">' +
+    (finished ? 'FINAL RESULTS' : 'LOT ' + String(room.lot + 1).padStart(2,'0') + ' / ' + players.length + ' · ' + set.toUpperCase()) +
+    '</div><h2>' + (finished ? 'Auction complete' : name) + '</h2><div class="player-meta">' +
+    (finished ? room.results.filter(result => result.team).length + ' players sold across the hall' : revealed ? country + ' · ' + role : 'Revealed when this lot closes') +
+    '</div>' + (finished ? '<div class="price-row"><div></div>' + stat('YOUR SQUAD',roster(room,myId).length + ' players') + '<div></div></div>' :
+      '<div class="price-row">' + stat('BASE PRICE',format(base)) + '<div class="lead-price"><span>' + leadLabel + '</span><strong>' + lead + '</strong></div><div><span>TIME LEFT</span><strong id="clock"></strong></div></div>') +
+    '<div class="timer-bar"><span id="timer"></span></div></div><div class="auctioneer">' + icon('gavel') + ' ' + speech() + '</div>';
+}
+
+function renderClock() {
+  const total = lotDuration(room);
+  const remaining = room.status === 'paused' && room.pause?.phase === 'bidding' ? room.pause.remaining :
+    room.status === 'bidding' ? live ? Math.max(0,room.deadline - Date.now() - clockOffset) : total : 0;
+  const clock = $('clock');
+  if (clock) clock.textContent = remaining ? '0:' + String(Math.ceil(remaining / 1000)).padStart(2,'0') : '—';
+  const timer = $('timer');
+  if (!timer) return;
+  timer.style.width = Math.min(100,remaining / total * 100) + '%';
+  timer.classList.toggle('urgent',remaining <= 5000);
+}
+
+function renderTables() {
+  $('hall').classList.toggle('seated', view === 'table');
+  $('hall-view').setAttribute('aria-pressed',view === 'hall');
+  $('table-view').setAttribute('aria-pressed',view === 'table');
+  $('view-label').textContent = view === 'hall' ? 'MAIN AUCTION FLOOR' : teamById[viewedTeam][1].toUpperCase() + ' TABLE';
+  $('hint').textContent = view === 'hall' ? 'Select a table to inspect its squad' : 'Viewing from ' + teamById[viewedTeam][1] + '’s table';
+  $('tables').hidden = view !== 'hall';
+  $('team-seat').hidden = view !== 'table';
+  const leading = room.status === 'bidding' ? room.lead : null;
+  if (!$('tables').children.length) {
+    $('tables').innerHTML = teams.map(team =>
+      '<button class="table-pin" data-team="' + team[0] + '" aria-label="' + team[1] + ' table" title="' + team[1] + '" ' +
+      color(team) + '>' + crest(team) + '<span class="table-name">' + team[1] +
+      '</span><span class="you" hidden>YOU</span></button>').join('');
+  }
+  for (const table of $('tables').children) {
+    table.dataset.mine = table.dataset.team === myId;
+    table.dataset.leading = table.dataset.team === leading;
+    table.dataset.open = shared() && !Object.hasOwn(room.seats,table.dataset.team);
+    table.querySelector('.you').hidden = table.dataset.team !== myId;
+  }
+  if (view === 'table') {
+    const team = teamById[viewedTeam];
+    const seat = $('team-seat');
+    seat.style.setProperty('--team',team[2]);
+    seat.dataset.leading = viewedTeam === leading;
+    const offset = (teams.indexOf(team) % 5 - 2) * -4;
+    $('hall').style.setProperty('--shift',offset + '%');
+    seat.innerHTML = crest(team) + '<div><strong>' + team[1] + '</strong><span class="seat-stat">' + format(balance(room,viewedTeam)) +
+      ' remaining · ' + roster(room,viewedTeam).length + ' signed</span></div><span class="paddle">' +
+      (viewedTeam === leading ? 'PADDLE UP' : viewedTeam === myId ? 'YOUR TABLE' : 'TEAM TABLE') + '</span>';
+  }
+}
+
+function feedItem(entry) {
+  const team = teamById[entry.team];
+  const player = playerAt(room,entry.lot)?.[0] ?? 'Mystery player';
+  const copy = {
+    room: shared() ? ['Room created','Share the room code to invite friends'] : ['Practice room opened','Nine rival tables are seated'],
+    join: [team?.[1] + ' joined','Franchise table seated'],
+    pause: ['Auction paused','The host paused the countdown'],
+    resume: ['Auction resumed','Bidding is back on'],
+    bonus: [team?.[1] + ' earned ' + format(entry.price), 'Variety bonus · Three roles signed'],
+    lot: [player + ' on stage','Lot ' + (entry.lot + 1)],
+    bid: [team?.[1] + ' bids ' + format(entry.price),player],
+    sold: [player + ' sold',team?.[1] + ' · ' + format(entry.price)],
+    unsold: [player + ' went unsold','No bids received'],
+    finish: ['Auction complete','All lots have closed']
+  }[entry.kind];
+  return '<div class="feed-row"' + (team ? ' ' + color(team) : '') + '><span class="mark">' +
+    (team ? crest(team) : icon('gavel')) + '</span><div><strong>' + copy[0] + '</strong><small>' + copy[1] + '</small></div></div>';
+}
+
+function rosterList(id) {
+  const list = roster(room,id);
+  if (!list.length) return '<p class="empty">No players signed yet.</p>';
+  return list.map(({lot,price}) => {
+    const [name, , role, , initials] = playerAt(room,lot);
+    return '<div class="feed-row" ' + color(teamById[id]) + '><span class="mark">' + initials +
+      '</span><div><strong>' + name + '</strong><small>' + role + ' · ' + format(price) + '</small></div></div>';
+  }).join('');
+}
+
+function renderChat() {
+  const key = room.code + ':' + room.chatId;
+  if (key === renderedChat) return;
+  renderedChat = key;
+  const body = $('activity-body');
+  const pinned = !body.querySelector('.chat-message') || body.scrollHeight - body.scrollTop - body.clientHeight < 55;
+  if (!room.chat.length) {
+    body.innerHTML = '<p class="empty">No messages yet.</p>';
+    return;
+  }
+  body.replaceChildren(...room.chat.map(entry => {
+    const team = teamById[entry.team];
+    const row = document.createElement('div');
+    row.className = 'chat-message';
+    row.style.setProperty('--team',team[2]);
+    row.insertAdjacentHTML('afterbegin',crest(team));
+    const content = document.createElement('div');
+    content.className = 'chat-content';
+    const name = document.createElement('strong');
+    name.textContent = entry.name + ' · ' + team[1];
+    const text = document.createElement('p');
+    text.textContent = entry.message;
+    content.append(name,text);
+    row.append(content);
+    return row;
+  }));
+  if (pinned) body.scrollTop = body.scrollHeight;
+}
+
+function renderActivity() {
+  const chat = tab === 'chat' && shared();
+  $('feed-tab').setAttribute('aria-pressed',tab === 'feed');
+  $('squad-tab').setAttribute('aria-pressed',tab === 'squad');
+  $('chat-tab').setAttribute('aria-pressed',chat);
+  $('chat-tab').hidden = !shared();
+  $('chat-form').hidden = !chat;
+  $('upcoming').hidden = chat;
+  if (chat) {
+    seenChat = room.chatId;
+    renderChat();
+  } else {
+    renderedChat = null;
+    $('activity-body').innerHTML = tab === 'feed' ? room.events.slice(0,12).map(feedItem).join('') : rosterList(myId);
+  }
+  $('unread').hidden = !shared() || !(room.chatId > seenChat);
+  if (chat) return;
+
+  const next = playerAt(room,room.lot + 1);
+  if (room.status === 'waiting') {
+    const settings = room.settings;
+    const extras = [settings.mystery ? 'Mystery lots' : '',settings.bonus ? 'Variety bonus' : ''].filter(Boolean);
+    $('upcoming').innerHTML = '<small>ROOM SETTINGS</small><strong>' + settings.seconds + 's timer · ' + format(settings.purse) +
+      ' purse</strong><span>' + settings.squad + ' player slots' + (extras.length ? ' · ' + extras.join(' · ') : '') + '</span>';
+  } else if (mysteryLot(room,room.lot + 1)) {
+    $('upcoming').innerHTML = '<small>UP NEXT</small><strong>Mystery player</strong><span>Revealed when the lot closes</span>';
+  } else {
+    $('upcoming').innerHTML = next
+      ? '<small>UP NEXT</small><strong>' + next[0] + '</strong><span>' + next[2] + ' · ' + format(next[3]) + ' base</span>'
+      : '<small>PLAYER POOL</small><strong>' + (room.status === 'finished' ? 'All lots closed' : 'Final lot on stage') + '</strong>';
+  }
+}
+
+function renderDock() {
+  const team = teamById[myId];
+  const turn = room.status === 'bidding';
+  const amount = nextBid(room);
+  const count = roster(room,myId).length;
+  const limit = squadLimit(room);
+  const finished = room.status === 'finished';
+  $('my-table').innerHTML = crest(team) + '<div><small>YOUR TABLE</small><strong>' + team[1] + '</strong></div>';
+  $('my-table').style.setProperty('--team',team[2]);
+  $('my-stats').innerHTML = stat('PURSE',format(balance(room,myId))) + stat('SQUAD',count + ' / ' + limit) +
+    stat('LEADING TABLE',room.lead && turn ? crest(teamById[room.lead],true) : '—');
+  $('pass').disabled = !turn || passed || room.lead === myId;
+  $('pass').textContent = passed ? 'Passed' : 'Pass';
+  $('bid').disabled = (!turn && !finished) || (turn && (passed || room.lead === myId || amount > balance(room,myId) || count >= limit));
+  const stageLabel = {waiting:'Waiting for host',paused:'Paused',result:'Lot closed'};
+  $('bid').innerHTML = icon('gavel') + ' ' + (finished ? shared() ? 'Rooms' : 'New auction' : !turn ? stageLabel[room.status] :
+    room.lead === myId ? 'You lead' : count >= limit ? 'Squad full' : amount > balance(room,myId) ? 'Purse too low' : 'Bid ' + format(amount));
+}
+
+function renderTableDialog() {
+  const team = teamById[inspected];
+  $('table-title').innerHTML = crest(team) + '<div><div class="eyebrow">FRANCHISE TABLE</div><h2>' + team[1] + '</h2></div>';
+  $('table-title').style.setProperty('--team',team[2]);
+  $('table-details').innerHTML = '<div class="dialog-summary"><strong>' + format(balance(room,inspected)) +
+    ' remaining</strong><span>' + roster(room,inspected).length + ' / ' + squadLimit(room) + ' players</span></div>' +
+    (shared() && earnedBonus(room,inspected) ? '<p>Variety bonus earned.</p>' : '') +
+    rosterList(inspected) + '<button type="button" class="secondary" id="sit">View from this table</button>';
+}
+
+function render() {
+  renderStage();
+  renderClock();
+  renderTables();
+  renderDock();
+  renderActivity();
+  if ($('table-dialog').open) renderTableDialog();
+}
+
+function notify(message) {
+  $('toast').textContent = message;
+  $('toast').classList.add('visible');
+  clearTimeout(toastTimer);
+  toastTimer = setTimeout(() => $('toast').classList.remove('visible'),2500);
+}
+
+$('hall-view').onclick = () => { view = 'hall'; renderTables(); };
+$('table-view').onclick = () => { viewedTeam = myId; view = 'table'; renderTables(); };
+$('feed-tab').onclick = () => { tab = 'feed'; renderActivity(); };
+$('squad-tab').onclick = () => { tab = 'squad'; renderActivity(); };
+$('tables').onclick = event => {
+  const table = event.target.closest('[data-team]');
+  if (!table) return;
+  inspected = table.dataset.team;
+  renderTableDialog();
+  $('table-dialog').showModal();
+};
+$('table-details').onclick = event => {
+  if (event.target.id !== 'sit') return;
+  viewedTeam = inspected;
+  view = 'table';
+  $('table-dialog').close();
+  renderTables();
+  $('table-view').focus();
+};
+
+function renderPicker() {
+  $('team-picker').innerHTML = teams.map(team => '<button type="button" class="team-option" data-select="' + team[0] +
+    '" aria-pressed="' + (selected === team[0]) + '" ' + color(team) + '>' + crest(team) + team[1] + '</button>').join('');
+}
+
+function openSetup() {
+  selected = myId;
+  renderPicker();
+  $('setup-dialog').showModal();
+}
+
+$('team-picker').onclick = event => {
+  const option = event.target.closest('[data-select]');
+  if (!option) return;
+  selected = option.dataset.select;
+  for (const button of $('team-picker').children) button.setAttribute('aria-pressed',button.dataset.select === selected);
+};
+for (const button of document.querySelectorAll('dialog .close')) button.onclick = () => button.closest('dialog').close();
+$('start').onclick = () => { $('setup-dialog').close(); reset(); notify('Your new auction is ready.'); };
+$('restart').innerHTML = icon('restart');
+$('restart').onclick = () => shared() ? online.open() : openSetup();
+$('activity-icon').innerHTML = icon('activity');
+$('sound').innerHTML = icon('mute');
+$('sound').onclick = async () => {
+  muted = !muted;
+  if (!muted) {
+    try {
+      audio ??= new AudioContext();
+      await audio.resume();
+    } catch {
+      muted = true;
+      notify('Audio is unavailable on this device.');
+    }
+  }
+  $('sound').innerHTML = icon(muted ? 'mute' : 'volume');
+  $('sound').setAttribute('aria-pressed',!muted);
+  $('sound').setAttribute('aria-label',muted ? 'Enable auction sounds' : 'Mute auction sounds');
+  sound('bid');
+};
+
+$('bid').onclick = async () => {
+  if (room.status === 'finished') return shared() ? online.open() : openSetup();
+  if (shared()) {
+    $('bid').disabled = true;
+    await online.command('bid',{lot:room.lot,amount:nextBid(room)});
+    renderDock();
+    return;
+  }
+  startClock();
+  const error = bid(room,myId,nextBid(room),Date.now());
+  if (error) return notify(error);
+  nextBot = Date.now() + 3500;
+  sound('bid');
+  render();
+};
+$('pass').onclick = () => {
+  if (!shared()) startClock();
+  passed = true;
+  notify('Your table passed on ' + (playerAt(room)?.[0] ?? 'the mystery player') + '.');
+  render();
+};
+reset();
+
+const online = onlineRooms({
+  crest,notify,
+  onRoom({room:snapshot,team,serverNow},changed) {
+    clockOffset = serverNow - Date.now();
+    if (!changed) return;
+    const newRoom = snapshot.code !== room.code;
+    if (newRoom) {
+      view = 'hall';
+      tab = 'feed';
+      viewedTeam = team;
+      seenChat = snapshot.chatId;
+    }
+    if (newRoom || snapshot.lot !== room.lot) passed = false;
+    const latest = snapshot.events[0];
+    if (!newRoom && latest?.n !== room.events[0]?.n) {
+      if (latest.kind === 'bid') sound('bid');
+      if (['sold','unsold','bonus'].includes(latest.kind)) sound('result');
+    }
+    room = snapshot;
+    myId = team;
+    live = true;
+    $('mode-label').innerHTML = '<i></i> Online room';
+    render();
+  },
+  onPractice() {
+    $('mode-label').innerHTML = '<i></i> Practice room';
+    reset();
+  }
+});
+$('chat-tab').onclick = () => { tab = 'chat'; renderActivity(); };
+$('chat-form').onsubmit = async event => {
+  event.preventDefault();
+  const form = event.currentTarget;
+  const input = $('chat-message');
+  const message = input.value.trim();
+  if (!message || !shared()) return;
+  const submit = form.querySelector('button');
+  submit.disabled = true;
+  if (await online.command('chat',{message}) && input.value.trim() === message) input.value = '';
+  submit.disabled = false;
+  input.focus();
+};
+
+setInterval(() => {
+  if (shared()) return renderClock();
+  if (!live || room.status === 'finished') return;
+  const now = Date.now();
+  if (advance(room,now)) {
+    if (room.status === 'result') sound('result');
+    if (room.status === 'bidding') {
+      passed = false;
+      nextBot = now + 3800;
+    }
+    render();
+  } else if (room.status === 'bidding' && now >= nextBot) {
+    nextBot = now + 2200 + Math.random()*1800;
+    if (practiceBid(room,now)) {
+      sound('bid');
+      render();
+    }
+  }
+  renderClock();
+},125);

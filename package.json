@@ -1,0 +1,17 @@
+{
+  "name": "the-auction-floor",
+  "private": true,
+  "type": "module",
+  "scripts": {
+    "build": "node scripts/build.mjs",
+    "dev": "node scripts/dev.mjs",
+    "test": "node scripts/room-check.mjs"
+  },
+  "devDependencies": {
+    "esbuild": "^0.28.2"
+  },
+  "dependencies": {
+    "@libsql/client": "^0.18.0",
+    "jose": "^6.2.18"
+  }
+}

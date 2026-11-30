@@ -1,0 +1,89 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<meta name="theme-color" content="#0b111b">
+<meta name="description" content="Take a franchise seat and bid for cricketers in an interactive auction hall.">
+<title>The Auction Floor</title>
+<link rel="stylesheet" href="./style.css">
+<script type="module" src="./app.js"></script>
+</head>
+<body>
+<header class="topbar">
+  <div class="container top-inner">
+    <div class="wordmark"><span class="logo" aria-hidden="true"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"><path d="m14 7 3 3M8 13l3 3m-2-2 5-5m-7 2 6-6 3 3-6 6zm6 6 6-6-3-3-6 6zm-1-3 7 7M3 21h9"/></svg></span><span>The Auction Floor<small>CRICKET DRAFT</small></span></div>
+    <div class="top-actions"><span class="practice" id="mode-label"><i></i> Practice room</span><button class="secondary room-open" id="rooms-open">Rooms</button><button id="sound" class="icon-button" aria-label="Enable auction sounds" aria-pressed="false"></button><button id="restart" class="icon-button restart" aria-label="Start a new auction"></button></div>
+  </div>
+</header>
+<main class="container">
+  <section class="intro">
+    <div><div class="eyebrow"><span></span> FRANCHISE AUCTION</div><h1>The Auction Hall</h1><p>Take your seat. Raise your paddle. Build your squad.</p></div>
+    <div class="view-switch" aria-label="Auction view"><button type="button" id="hall-view" aria-pressed="true">Hall view</button><button type="button" id="table-view" aria-pressed="false">Team table</button></div>
+  </section>
+  <section id="room-bar" class="room-bar" aria-label="Online room controls" hidden>
+    <div class="room-bar-info"><small>ROOM CODE</small><strong id="room-code-view"></strong><button id="copy-invite" class="secondary">Copy invite</button></div>
+    <div class="room-bar-options"><span id="room-seats"></span><button class="secondary" id="settings-open" hidden>Settings</button><button class="primary" id="host-action" hidden></button></div>
+  </section>
+  <div class="arena">
+    <section class="hall" id="hall" aria-label="Interactive auction hall">
+      <div class="scene"></div><div class="veil"></div>
+      <div class="scene-header"><span id="view-label">MAIN AUCTION FLOOR</span><span class="live" id="live"></span></div>
+      <div class="stage" id="stage"></div>
+      <div id="tables" class="tables"></div>
+      <div id="team-seat" class="team-seat" hidden></div>
+      <div class="scene-caption"><span class="pin-key"></span> <span id="hint">Select a table to inspect its squad</span></div>
+    </section>
+    <aside class="activity" aria-label="Auction information">
+      <div class="panel-head"><span class="panel-symbol" id="activity-icon" aria-hidden="true"></span><h2>Room activity</h2></div>
+      <div class="tabs" aria-label="Information view"><button id="feed-tab" aria-pressed="true">Bid feed</button><button id="squad-tab" aria-pressed="false">My squad</button><button id="chat-tab" aria-pressed="false" hidden>Chat<span id="unread" hidden></span></button></div>
+      <div id="activity-body" class="activity-body"></div>
+      <form class="chat-composer" id="chat-form" hidden><label for="chat-message" class="sr-only">Message</label><input id="chat-message" name="message" maxlength="500" placeholder="Message the room" autocomplete="off" required><button class="primary" type="submit">Send</button></form>
+      <div class="upcoming" id="upcoming"></div>
+    </aside>
+  </div>
+  <section class="dock" aria-label="Your bidding controls">
+    <div id="my-table" class="my-table"></div>
+    <div id="my-stats" class="my-stats"></div>
+    <div class="dock-actions"><button class="secondary" id="pass">Pass</button><button class="primary" id="bid"></button></div>
+  </section>
+</main>
+<dialog id="table-dialog"><div class="dialog-heading"><div id="table-title"></div><button class="icon-button close" aria-label="Close table details">×</button></div><div id="table-details"></div></dialog>
+<dialog id="setup-dialog"><div class="dialog-heading"><div><div class="eyebrow">PRACTICE ROOM</div><h2>Choose your franchise</h2></div><button class="icon-button close" aria-label="Close team picker">×</button></div><p>Take a table and bid against nine computer-controlled teams.</p><div id="team-picker" class="team-picker"></div><button id="start" class="primary">Start auction</button></dialog>
+<dialog id="rooms-dialog" aria-labelledby="rooms-title">
+  <div class="dialog-heading"><div><div class="eyebrow">MULTIPLAYER</div><h2 id="rooms-title">Auction rooms</h2></div><button class="icon-button close" aria-label="Close auction rooms">×</button></div>
+  <div class="room-status" id="room-status" role="status"></div>
+  <div id="room-sign-in" hidden>
+    <p>Sign in with Google to host rooms, join your friends, and resume saved auctions.</p>
+    <div id="google-sign-in" class="google-sign-in"></div>
+  </div>
+  <div id="room-account" hidden>
+    <div class="account-row"><span id="account-name"></span><button id="account-logout" class="text-button">Sign out</button></div>
+    <div class="tabs room-tabs"><button id="create-tab" aria-pressed="true">Create room</button><button id="join-tab" aria-pressed="false">Join room</button></div>
+    <form id="room-lookup" class="room-lookup" hidden>
+      <label for="join-code">Six-digit room code</label><div><input id="join-code" type="text" inputmode="numeric" maxlength="6" pattern="[0-9]{6}" placeholder="123456" autocomplete="off" required><button type="submit" class="secondary">Find room</button></div>
+    </form>
+    <div id="room-team-area">
+      <h3>Choose your franchise</h3><div id="room-team-picker" class="team-picker"></div>
+      <button id="room-enter" class="primary"></button>
+    </div>
+    <section id="room-history" hidden><h3>Saved rooms</h3><div id="saved-rooms"></div></section>
+    <button id="back-practice" class="text-button" hidden>Return to practice</button>
+  </div>
+</dialog>
+<dialog id="settings-dialog" aria-labelledby="settings-title">
+  <div class="dialog-heading"><div><div class="eyebrow">HOST CONTROLS</div><h2 id="settings-title">Auction settings</h2></div><button class="icon-button close" aria-label="Close settings">×</button></div>
+  <form id="settings-form">
+    <div class="settings-row">
+      <label>Bid timer<select name="seconds"><option value="10">10 seconds · fast</option><option value="15">15 seconds</option><option value="20">20 seconds</option><option value="30">30 seconds</option><option value="45">45 seconds</option></select></label>
+      <label>Team purse<select name="purse"><option value="8000">₹80 Cr</option><option value="10000">₹100 Cr</option><option value="12000">₹120 Cr</option><option value="15000">₹150 Cr</option></select></label>
+      <label>Squad limit<select name="squad"><option>4</option><option>6</option><option>8</option><option>10</option></select></label>
+    </div>
+    <label class="setting-toggle"><input type="checkbox" name="mystery"><span><strong>Mystery lots</strong><small>Three surprise players are revealed when their lots close.</small></span></label>
+    <label class="setting-toggle"><input type="checkbox" name="bonus"><span><strong>Variety bonus</strong><small>Earn ₹5 Cr once when your squad covers three roles.</small></span></label>
+    <button class="primary" type="submit">Save settings</button>
+  </form>
+</dialog>
+<div id="toast" role="status"></div>
+</body>
+</html>

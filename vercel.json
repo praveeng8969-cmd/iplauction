@@ -1,0 +1,20 @@
+{
+  "$schema": "https://openapi.vercel.sh/vercel.json",
+  "framework": null,
+  "buildCommand": "npm run build && npm test",
+  "outputDirectory": "public",
+  "rewrites": [
+    {"source":"/api/me","destination":"/api/auction?route=api/me"},
+    {"source":"/api/rooms/:path*","destination":"/api/auction?route=api/rooms/:path*"},
+    {"source":"/auth/:path*","destination":"/api/auction?route=auth/:path*"}
+  ],
+  "headers": [{
+    "source": "/",
+    "headers": [
+      {"key":"Referrer-Policy","value":"same-origin"},
+      {"key":"Cross-Origin-Opener-Policy","value":"same-origin-allow-popups"},
+      {"key":"X-Content-Type-Options","value":"nosniff"},
+      {"key":"Content-Security-Policy","value":"default-src 'self'; script-src 'self' https://accounts.google.com/gsi/client; style-src 'self' 'unsafe-inline' https://accounts.google.com/gsi/style; connect-src 'self' https://accounts.google.com/gsi/; frame-src https://accounts.google.com/gsi/; img-src 'self' data:; base-uri 'none'; form-action 'self'; object-src 'none'"}
+    ]
+  }]
+}
