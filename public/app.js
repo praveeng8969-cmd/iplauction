@@ -20,8 +20,9 @@ function crest(team, describe = false) {
   return '<img class="crest" src="./assets/teams/' + team[0].toLowerCase() + '.webp" alt="' +
     (describe ? team[1] : '') + '">';
 }
-function gavelModel() {
-  return '<span class="gavel-model"><span class="gavel-handle"></span><span class="gavel-head"></span></span>';
+function thunderHammer() {
+  return '<span class="hammer-model"><span class="hammer-strap"></span><span class="hammer-grip"></span>' +
+    '<span class="hammer-head"><span class="hammer-inlay"></span></span></span>';
 }
 const color = team => 'style="--team:' + team[2] + '"';
 const stat = (label,value) => '<div><small>' + label + '</small><strong>' + value + '</strong></div>';
@@ -83,8 +84,8 @@ function sound(kind) {
   const tone = audio.createOscillator();
   const volume = audio.createGain();
   tone.type = 'triangle';
-  tone.frequency.setValueAtTime(kind === 'bid' ? 620 : 150,time);
-  tone.frequency.exponentialRampToValueAtTime(kind === 'bid' ? 385 : 58,time + .15);
+  tone.frequency.setValueAtTime(kind === 'bid' ? 620 : 116,time);
+  tone.frequency.exponentialRampToValueAtTime(kind === 'bid' ? 385 : 38,time + .15);
   volume.gain.setValueAtTime(kind === 'bid' ? .10 : .23,time);
   volume.gain.exponentialRampToValueAtTime(.001,time + .21);
   tone.connect(volume).connect(audio.destination);
@@ -137,10 +138,11 @@ function renderClock() {
   const remaining = room.status === 'paused' && room.pause?.phase === 'bidding' ? room.pause.remaining :
     room.status === 'bidding' ? live ? Math.max(0,room.deadline - Date.now() - clockOffset) : total : 0;
   const clock = $('clock');
-  if (clock) clock.textContent = remaining ? '0:' + String(Math.ceil(remaining / 1000)).padStart(2,'0') : '—';
+  const label = remaining ? '0:' + String(Math.ceil(remaining / 1000)).padStart(2,'0') : '—';
+  if (clock && clock.textContent !== label) clock.textContent = label;
   const timer = $('timer');
   if (!timer) return;
-  timer.style.width = Math.min(100,remaining / total * 100) + '%';
+  timer.style.transform = 'scaleX(' + Math.min(1,remaining / total) + ')';
   timer.classList.toggle('urgent',remaining <= 5000);
 }
 
@@ -161,7 +163,7 @@ function renderTables() {
     table.dataset.open = shared() && !Object.hasOwn(room.seats,table.dataset.team);
     table.querySelector('.you').hidden = table.dataset.team !== myId;
     const slot = table.querySelector('.table-gavel');
-    if (isLeading && key !== leadAnimationKey) slot.innerHTML = gavelModel();
+    if (isLeading && key !== leadAnimationKey) slot.innerHTML = thunderHammer();
     else if (!isLeading && slot.firstChild) slot.replaceChildren();
   }
   leadAnimationKey = key;
@@ -318,7 +320,7 @@ function showSale(result) {
   clearTimeout(saleTimeout);
   clearTimeout(strikeTimeout);
   screen.style.setProperty('--sold-team',team[2]);
-  $('sale-gavel').innerHTML = gavelModel();
+  $('sale-gavel').innerHTML = thunderHammer();
   $('sale-hero').innerHTML = '<span class="sale-label">SOLD</span>' + crest(team) +
     '<h2>' + player[0] + '</h2><p>Sold to <strong>' + team[1] + '</strong> for</p><b>' +
     format(result.price) + '</b>';
@@ -739,7 +741,11 @@ $('chat-form').onsubmit = async event => {
 };
 
 setInterval(() => {
-  if (shared()) return renderClock();
+  if (document.hidden || $('auction-shell').hidden) return;
+  if (shared()) {
+    if (room.status === 'bidding') renderClock();
+    return;
+  }
   if (!live || room.status === 'finished') return;
   const now = Date.now();
   if (advance(room,now)) {
