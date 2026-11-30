@@ -41,12 +41,15 @@ let seenChat = 0;
 let renderedChat = null;
 let poolPage = 1;
 let poolRendered = null;
-let report = 'overview';
+let report = 'feed';
 let statsView = 'upcoming';
 let saleKey = '';
 let saleTimeout;
 let strikeTimeout;
 let leadAnimationKey = '';
+let drawRoom;
+let drawnLot;
+let drawTimeout;
 const reducedMotion = matchMedia('(prefers-reduced-motion: reduce)');
 let setOptionsPool;
 let pendingSticker = null;
@@ -66,6 +69,7 @@ function reset() {
   clockOffset = 0;
   saleKey = '';
   leadAnimationKey = '';
+  drawnLot = null;
   clearTimeout(saleTimeout);
   clearTimeout(strikeTimeout);
   $('sale-screen').hidden = true;
@@ -146,6 +150,29 @@ function renderStage() {
     '</strong>' + detail + '</div>' + stat('Base price',base) +
     '<div class="stage-clock"><span>' + timerLabel + '</span><strong id="clock">' + (closed ? 'Closed' : '—') +
     '</strong></div></div>' + (closed ? '' : '<div class="timer-bar"><span id="timer"></span></div>') + '</div>';
+}
+
+function renderLotDraw() {
+  const overlay = $('lot-draw');
+  const sameRoom = drawRoom === room.code;
+  if (!sameRoom || room.status === 'waiting') drawnLot = null;
+  drawRoom = room.code;
+
+  if (!live || room.status !== 'bidding') {
+    clearTimeout(drawTimeout);
+    overlay.hidden = true;
+    return;
+  }
+  if (drawnLot === room.lot) return;
+  drawnLot = room.lot;
+  clearTimeout(drawTimeout);
+  overlay.hidden = true;
+  if (!sameRoom || $('auction-shell').hidden || document.hidden || reducedMotion.matches) return;
+
+  $('draw-lot').textContent = 'Lot ' + (room.lot + 1);
+  $('draw-player').textContent = playerAt(room)?.[0] ?? 'Mystery player';
+  overlay.hidden = false;
+  drawTimeout = setTimeout(() => { overlay.hidden = true; },1050);
 }
 
 function renderClock() {
@@ -313,7 +340,7 @@ function playPodium() {
 function finishResults(delay = 0) {
   standings = finalStandings(room);
   tab = 'feed';
-  report = 'overview';
+  report = 'feed';
   $('report-view').value = report;
   setPanel(true);
   if (!$('auction-shell').hidden) ceremonyTimer = setTimeout(playPodium,delay);
@@ -386,6 +413,8 @@ function renderPool(resetScroll = false) {
 }
 
 function renderReport(view = report) {
+  if (view === 'feed') return room.events.slice(0,12).map(feedItem).join('') ||
+    '<p class="empty">No auction activity yet.</p>';
   if (view === 'teams') {
     return '<h3 class="list-heading">Available purse</h3>' + teams.map(([id,name]) => {
       const empty = shared() && !Object.hasOwn(room.seats,id);
@@ -409,8 +438,7 @@ function renderReport(view = report) {
   const award = (title,entry) => '<div class="award"><small>' + title + '</small><strong>' +
     (entry ? (entry.player?.[0] ?? 'Mystery player') + '</strong><span>' + teamById[entry.team][1] +
       ' · ' + format(entry.price) + (entry.live ? ' · Live' : '') + '</span>' : '—</strong>') + '</div>';
-  return '<div class="awards">' + award('Highest bid',highest) + award('Best pick · value for price',best) + '</div>' +
-    (room.status === 'finished' ? '<p class="result-callout">Open Results to see every squad and its playing XI.</p>' : room.events.slice(0,12).map(feedItem).join(''));
+  return '<div class="awards">' + award('Highest bid',highest) + award('Best pick · value for price',best) + '</div>';
 }
 
 function ratedPlayerRow(player, duty, rating, salePrice = '') {
@@ -634,6 +662,7 @@ function renderTableDialog() {
 
 function render() {
   renderStage();
+  renderLotDraw();
   renderClock();
   renderTables();
   renderDock();
