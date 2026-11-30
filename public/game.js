@@ -113,8 +113,7 @@ export function bid(room, team, amount, now) {
   if (amount > balance(room, team)) return 'Your remaining purse is too low.';
   room.lead = team;
   room.price = amount;
-  // Keep the original clock unless a counter-bid would otherwise have less than five seconds.
-  room.deadline = Math.max(room.deadline,now + Math.min(5000,lotDuration(room)-1000));
+  room.deadline = now + Math.round(lotDuration(room) * .75);
   room.raised = [team];
   addEvent(room,{kind:'bid', team, price:amount, lot:room.lot});
 }

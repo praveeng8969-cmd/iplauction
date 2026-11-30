@@ -12,7 +12,7 @@ function staticResponse(url) {
       'Content-Type':type,'X-Content-Type-Options':'nosniff',
       'Cache-Control':path.startsWith('/assets/') ? 'public, max-age=86400' : 'no-cache',
       'Referrer-Policy':'same-origin',
-      'Content-Security-Policy':"default-src 'self'; style-src 'self' 'unsafe-inline'; img-src 'self' data:; base-uri 'none'; form-action 'self'; object-src 'none'"
+      'Content-Security-Policy':"default-src 'self'; style-src 'self' 'unsafe-inline'; img-src 'self' data: https://media.giphy.com; base-uri 'none'; form-action 'self'; object-src 'none'"
     }
   });
 }

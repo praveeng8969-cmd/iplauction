@@ -14,15 +14,15 @@ function recentRooms() {
 }
 
 async function request(path,data) {
-  const response = await fetch(path,data === undefined ? {cache:'no-store'} : {
-    method:'POST',headers:{'Content-Type':data instanceof Blob ? (data.type || 'application/octet-stream') : 'application/json'},
+  const response = await fetch(path,data === undefined ? {cache:'no-store',signal:AbortSignal.timeout(12000)} : {
+    method:'POST',signal:AbortSignal.timeout(12000),headers:{'Content-Type':data instanceof Blob ? (data.type || 'application/octet-stream') : 'application/json'},
     body:data instanceof Blob ? data : JSON.stringify(data)
   });
   if (response.status === 204) return null;
   let payload;
   try { payload = await response.json(); }
   catch { throw new Error('The room service is temporarily unavailable.'); }
-  if (!response.ok) throw new Error(payload.error || 'The room service is temporarily unavailable.');
+  if (!response.ok) throw Object.assign(new Error(payload.error || 'The room service is temporarily unavailable.'),{status:response.status});
   return payload;
 }
 
@@ -30,6 +30,8 @@ export function onlineRooms({onRoom,onPractice,notify,crest}) {
   let ready = false;
   let active = null;
   let timer = null;
+  let polling = false;
+  let failedPolls = 0;
   let mode = 'create';
   let lookup = null;
   let chosen = null;
@@ -81,23 +83,38 @@ export function onlineRooms({onRoom,onPractice,notify,crest}) {
 
   function queuePoll(delay) {
     clearTimeout(timer);
-    if (active) timer = setTimeout(poll,delay ?? (document.hidden ? 15000 : 2100));
+    if (!active || active.room.status === 'finished') return;
+    const phase = active.room.status;
+    const regular = document.hidden ? 20000 : phase === 'bidding' || phase === 'result' ? 1450 : 4200;
+    const retry = Math.min(30000,1500 * 2 ** failedPolls);
+    timer = setTimeout(poll,failedPolls ? retry : delay ?? regular);
   }
 
   async function poll() {
     const code = active?.room.code;
     if (!code) return;
+    if (polling) return queuePoll(300);
+    polling = true;
     try {
       const snapshot = await request('/api/rooms/' + code);
       if (active?.room.code === code) {
+        failedPolls = 0;
         apply(snapshot);
         $('room-seats').removeAttribute('title');
       }
-    } catch {
+    } catch (error) {
       if (active?.room.code === code) {
-        $('room-seats').textContent = 'Reconnecting…';
-        $('room-seats').title = 'The room will retry automatically.';
+        if (error.status === 403 || error.status === 404) {
+          $('room-seats').textContent = 'Room unavailable';
+          notify('This room could not be reopened. Return home to enter another room.');
+          return;
+        }
+        failedPolls++;
+        $('room-seats').textContent = 'Connection interrupted · retrying';
+        $('room-seats').title = 'Room progress will sync once the connection returns.';
       }
+    } finally {
+      polling = false;
     }
     if (active?.room.code === code) queuePoll();
   }
@@ -111,10 +128,13 @@ export function onlineRooms({onRoom,onPractice,notify,crest}) {
   function showAuction() {
     $('room-home').hidden = true;
     $('auction-shell').hidden = false;
+    document.body.classList.add('in-auction');
+    $('panel-toggle').hidden = false;
     for (const id of ['rooms-open','sound','restart','stats-open','mode-label']) $(id).hidden = false;
   }
 
   function enter(snapshot) {
+    failedPolls = 0;
     apply(snapshot);
     try {
       const entry = {code:snapshot.room.code,team:snapshot.team};
@@ -195,6 +215,8 @@ export function onlineRooms({onRoom,onPractice,notify,crest}) {
   async function open(code=null) {
     $('room-home').hidden = false;
     $('auction-shell').hidden = true;
+    document.body.classList.remove('in-auction');
+    $('panel-toggle').hidden = true;
     for (const id of ['rooms-open','sound','restart','stats-open','mode-label']) $(id).hidden = true;
     $('resume-room').hidden = !active;
     ready = false;
@@ -309,5 +331,5 @@ export function onlineRooms({onRoom,onPractice,notify,crest}) {
   document.addEventListener('visibilitychange',() => { if (!document.hidden && active) queuePoll(0); });
 
   open(invite);
-  return {command,open};
+  return {command,open,refresh:() => queuePoll(0)};
 }

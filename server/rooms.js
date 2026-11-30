@@ -1,4 +1,4 @@
-import { stickers } from '../public/stickers.js';
+import { giphyIdPattern, stickers } from '../public/stickers.js';
 import { teams, poolFor, lotCount, orderedPool, playerAt, lotBase, mysteryLot, makeRoom, startLot, addEvent, bid, advance } from '../public/game.js';
 
 export const roomCode = /^\d{6}$/;
@@ -80,11 +80,12 @@ function makeChange(room,user,command,data,now) {
     const message = typeof data.message === 'string' ? data.message.trim() : '';
     const sticker = typeof data.sticker === 'string' && Object.hasOwn(stickers,data.sticker) ? data.sticker : null;
     const image = command === 'uploadedSticker' ? data.id : null;
-    if ((!message && !sticker && !image) || message.length > 500) return error('Enter a message or choose a sticker.');
+    const gif = typeof data.gif === 'string' && giphyIdPattern.test(data.gif) ? data.gif : null;
+    if ((!message && !sticker && !image && !gif) || message.length > 500) return error('Enter a message or choose a sticker.');
     if (room.chat.some(entry => entry.team === team && now-entry.at < 1200)) {
       return error('Wait a moment before sending another message.',429);
     }
-    const content = image ? {image} : sticker ? {sticker} : {message};
+    const content = image ? {image} : sticker ? {sticker} : gif ? {gif} : {message};
     room.chat.push({id:++room.chatId,team,name:room.seats[team],...content,at:now});
     if (room.chat.length > 100) room.chat.shift();
     return true;

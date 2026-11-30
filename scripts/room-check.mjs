@@ -3,6 +3,7 @@ import { localDatabase } from './database.mjs';
 import worker from '../dist/server/index.js';
 import { bid as placeBid, currentPool, lotCount, makeRoom, nextBid, playerAt, players, squadLimit, teams } from '../public/game.js';
 
+import { giphyIdFromLink } from '../public/stickers.js';
 import { bestXI, auctionHighlights } from '../public/scoring.js';
 
 const origin = 'http://localhost:4173';
@@ -107,10 +108,17 @@ assert.equal(new Set(players.map(player => player[0])).size,250);
 const clockRoom = makeRoom('900902','practice','CHE','Host',10000);
 const originalDeadline = clockRoom.deadline;
 assert.equal(placeBid(clockRoom,'CHE',nextBid(clockRoom),15000),undefined);
-assert.equal(clockRoom.deadline,originalDeadline);
+assert.equal(clockRoom.deadline,30000);
 assert.equal(placeBid(clockRoom,'MUM',nextBid(clockRoom),originalDeadline-1500),undefined);
-assert.equal(clockRoom.deadline,originalDeadline+3500);
+assert.equal(clockRoom.deadline,originalDeadline-1500+15000);
 assert.match(placeBid(clockRoom,'CHE',nextBid(clockRoom),clockRoom.deadline),/closed/);
+assert.equal(giphyIdFromLink('https://giphy.com/gifs/celebrate-AbCdEf12345'),'AbCdEf12345');
+assert.equal(giphyIdFromLink('https://media3.giphy.com/media/AbCdEf12345/giphy.gif'),'AbCdEf12345');
+assert.equal(giphyIdFromLink('https://giphy.com.example/gifs/AbCdEf12345'),null);
+const {room:gifRoom}=await (await call('/api/rooms',{cookie:host,data:{team:'CHE',name:'GIF host'}})).json();
+const gifResponse=await call('/api/rooms/'+gifRoom.code+'/chat',{cookie:host,data:{gif:'AbCdEf12345'}});
+assert.equal(gifResponse.status,200);
+assert.equal((await gifResponse.json()).room.chat.at(-1).gif,'AbCdEf12345');
 assert.equal(auctionHighlights(room).highest.team,'CHE');
 assert.equal(auctionHighlights(room).best.team,'CHE');
 assert.equal(squadLimit(room),13);

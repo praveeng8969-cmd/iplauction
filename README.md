@@ -8,7 +8,7 @@ Use Node.js 24+, run `npm ci`, then `npm run build` and `npm run dev`. Run `npm 
 
 ## Deploy on Vercel
 
-Use the project’s native Vercel Functions deployment and connect a private Vercel Blob store. The storage integration supplies `BLOB_READ_WRITE_TOKEN`. Optionally set a separate stable `GUEST_SESSION_KEY` to keep guest cookies valid when the storage token rotates. Room records are private and version-checked on update.
+Deploy through Vercel Functions. Set `ROOM_BRIDGE_URL`, `ROOM_BRIDGE_TOKEN`, and `ROOM_BRIDGE_KEY` in production to use the private room storage service. The app retains the previous `BLOB_READ_WRITE_TOKEN` to recover old rooms when available and preserve existing guest sessions. Room writes are version-checked. Without the bridge, the app can use the private Blob store directly.
 
 ## Player data and XI scoring
 
@@ -19,8 +19,10 @@ Use the project’s native Vercel Functions deployment and connect a private Ver
 
 ## Auction timing
 
-Bids preserve the lot deadline when five or more seconds remain. A bid in the last five seconds leaves five seconds to counter. The clock never returns to the full lot duration.
+Each accepted bid sets the countdown to 75% of the configured lot duration. For example, bidding in a 20-second room restarts the counter at 15 seconds. Repeated taps while a bid is being sent are combined.
 
 ## Chat stickers
 
 Room members can send reaction stickers or upload PNG, JPEG, GIF, or WebP stickers up to 512 KiB. Uploads are kept in private storage and served only to members of their room.
+
+Use Search GIPHY in the sticker tray, then paste the GIF link to send it to the room.

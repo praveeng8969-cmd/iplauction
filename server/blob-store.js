@@ -26,7 +26,7 @@ export function blobStore(token) {
     },
     async load(code) {
       const path = pathname(code);
-      const result = await get(path,{...options,useCache:false,headers:{'accept-encoding':'identity'}});
+      const result = await get(path,{...options,useCache:false,abortSignal:AbortSignal.timeout(2500),headers:{'accept-encoding':'identity'}});
       if (!result || result.statusCode === 404) return null;
       if (result.statusCode !== 200) throw new Error('Could not read room');
       const room = await new Response(result.stream).json();

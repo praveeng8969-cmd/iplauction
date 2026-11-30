@@ -1,5 +1,12 @@
 import { handleRequest } from '../server/handler.js';
 import { blobStore } from '../server/blob-store.js';
+import { bridgeStore } from '../server/bridge-store.js';
+
+const {BLOB_READ_WRITE_TOKEN,ROOM_BRIDGE_URL,ROOM_BRIDGE_TOKEN,ROOM_BRIDGE_KEY,GUEST_SESSION_KEY} = process.env;
+const blob = BLOB_READ_WRITE_TOKEN ? blobStore(BLOB_READ_WRITE_TOKEN) : null;
+const store = ROOM_BRIDGE_URL && ROOM_BRIDGE_TOKEN && ROOM_BRIDGE_KEY
+  ? bridgeStore({origin:ROOM_BRIDGE_URL,serviceToken:ROOM_BRIDGE_TOKEN,key:ROOM_BRIDGE_KEY},blob)
+  : blob;
 
 export default {
   async fetch(request) {
@@ -11,10 +18,9 @@ export default {
       url.searchParams.delete('route');
       request = new Request(url,request);
     }
-    const token = process.env.BLOB_READ_WRITE_TOKEN;
     return handleRequest(request,{
-      store:token ? blobStore(token) : null,
-      sessionKey:process.env.GUEST_SESSION_KEY || token
+      store,
+      sessionKey:GUEST_SESSION_KEY || BLOB_READ_WRITE_TOKEN || ROOM_BRIDGE_KEY
     });
   }
 };

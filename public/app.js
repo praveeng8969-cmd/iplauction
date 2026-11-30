@@ -1,6 +1,6 @@
 import { teams, poolFor, lotCount, playerCategory, duration, lotDuration, lotBase, mysteryLot, playerAt, squadLimit, earnedBonus, format, makeRoom, balance, roster, nextBid, bid, advance, practiceBid } from './game.js';
 import { onlineRooms } from './rooms.js';
-import { stickers, stickerLimit } from './stickers.js';
+import { giphyIdFromLink, giphyIdPattern, stickers, stickerLimit } from './stickers.js';
 import { bestXI, statSummary, playerRating, auctionHighlights } from './scoring.js';
 
 const $ = id => document.getElementById(id);
@@ -24,11 +24,9 @@ const color = team => 'style="--team:' + team[2] + '"';
 const stat = (label,value) => '<div><small>' + label + '</small><strong>' + value + '</strong></div>';
 let myId = 'CHE';
 let selected = myId;
-let viewedTeam = myId;
 let inspected = null;
 let room;
 let live = false;
-let view = 'hall';
 let tab = 'feed';
 let passed = false;
 let muted = true;
@@ -46,6 +44,7 @@ let saleKey = '';
 let saleTimeout;
 let setOptionsPool;
 let pendingSticker = null;
+let bidInFlight = false;
 let panelOpen = false;
 const shared = () => room.mode === 'online';
 
@@ -55,11 +54,9 @@ function reset() {
   clearTimeout(saleTimeout);
   $('sale-screen').hidden = true;
   myId = selected;
-  viewedTeam = myId;
   room = makeRoom('PRACTICE','practice',myId,'You',Date.now());
   live = false;
   passed = false;
-  view = 'hall';
   tab = 'feed';
   setPanel(false);
   render();
@@ -140,18 +137,12 @@ function renderClock() {
 }
 
 function renderTables() {
-  $('hall').classList.toggle('seated', view === 'table');
-  $('hall-view').setAttribute('aria-pressed',view === 'hall');
-  $('table-view').setAttribute('aria-pressed',view === 'table');
-  $('view-label').textContent = view === 'hall' ? 'MAIN AUCTION FLOOR' : teamById[viewedTeam][1].toUpperCase() + ' TABLE';
-  $('hint').textContent = view === 'hall' ? 'Select a table to see its remaining purse' : 'Viewing from ' + teamById[viewedTeam][1] + '’s table';
-  $('tables').hidden = view !== 'hall';
-  $('team-seat').hidden = view !== 'table';
+  $('view-label').textContent = 'MAIN AUCTION FLOOR';
   const leading = room.status === 'bidding' ? room.lead : null;
   if (!$('tables').children.length) {
     $('tables').innerHTML = teams.map(team =>
       '<button class="table-pin" data-team="' + team[0] + '" aria-label="' + team[1] + ' table" title="' + team[1] + '" ' +
-      color(team) + '>' + crest(team) + '<span class="table-name">' + team[1] +
+      color(team) + '><span class="team-flag">' + crest(team) + '</span><span class="table-name">' + team[1] +
       '</span><span class="you" hidden>YOU</span></button>').join('');
   }
   for (const table of $('tables').children) {
@@ -160,17 +151,7 @@ function renderTables() {
     table.dataset.open = shared() && !Object.hasOwn(room.seats,table.dataset.team);
     table.querySelector('.you').hidden = table.dataset.team !== myId;
   }
-  if (view === 'table') {
-    const team = teamById[viewedTeam];
-    const seat = $('team-seat');
-    seat.style.setProperty('--team',team[2]);
-    seat.dataset.leading = viewedTeam === leading;
-    const offset = (teams.indexOf(team) % 5 - 2) * -4;
-    $('hall').style.setProperty('--shift',offset + '%');
-    seat.innerHTML = crest(team) + '<div><strong>' + team[1] + '</strong><span class="seat-stat">' + format(balance(room,viewedTeam)) +
-      ' remaining · ' + roster(room,viewedTeam).length + ' signed</span></div><span class="paddle">' +
-      (viewedTeam === leading ? 'PADDLE UP' : viewedTeam === myId ? 'YOUR TABLE' : 'TEAM TABLE') + '</span>';
-  }
+
 }
 
 function feedItem(entry) {
@@ -369,6 +350,14 @@ function renderChat() {
       element.setAttribute('aria-label',reaction[1]);
       element.textContent = reaction[0];
       content.append(element);
+    } else if (typeof entry.gif === 'string' && giphyIdPattern.test(entry.gif)) {
+      const image = document.createElement('img');
+      image.className = 'chat-sticker';
+      image.src = 'https://media.giphy.com/media/' + entry.gif + '/giphy.gif';
+      image.alt = 'GIPHY reaction from ' + entry.name;
+      image.referrerPolicy = 'no-referrer';
+      image.loading = 'lazy';
+      content.append(image);
     } else if (entry.image && /^[a-f0-9-]{36}$/.test(entry.image)) {
       const image = document.createElement('img');
       image.className = 'chat-sticker';
@@ -444,10 +433,10 @@ function renderDock() {
     stat('LEADING TABLE',room.lead && turn ? crest(teamById[room.lead],true) : '—');
   $('pass').disabled = !turn || passed || room.lead === myId;
   $('pass').textContent = passed ? 'Passed' : 'Pass';
-  $('bid').disabled = (!turn && !finished) || (turn && (passed || room.lead === myId || amount > balance(room,myId) || count >= limit));
+  $('bid').disabled = (!turn && !finished) || (turn && (passed || (room.lead !== myId && amount > balance(room,myId)) || count >= limit));
   const stageLabel = {waiting:'Waiting for host',paused:'Paused',result:'Lot closed'};
   $('bid').innerHTML = icon('gavel') + ' ' + (finished ? shared() ? 'Rooms' : 'New auction' : !turn ? stageLabel[room.status] :
-    room.lead === myId ? 'You lead' : count >= limit ? 'Squad full' : amount > balance(room,myId) ? 'Purse too low' : 'Bid ' + format(amount));
+    room.lead === myId ? 'You lead · ' + format(room.price) : count >= limit ? 'Squad full' : amount > balance(room,myId) ? 'Purse too low' : 'Bid ' + format(amount));
 }
 
 function renderTableDialog() {
@@ -457,7 +446,7 @@ function renderTableDialog() {
   $('table-details').innerHTML = '<div class="dialog-summary"><strong>' + format(balance(room,inspected)) +
     ' remaining</strong><span>' + roster(room,inspected).length + ' / ' + squadLimit(room) + ' players</span></div>' +
     (shared() && earnedBonus(room,inspected) ? '<p>Variety bonus earned.</p>' : '') +
-    (inspected === myId ? lineup(myId) + '<button type="button" class="secondary" id="sit">View from your table</button>' : '');
+    (inspected === myId ? lineup(myId) : '');
   if (shared() && room.seats[inspected]) {
     const owner = document.createElement('p');
     owner.textContent = room.seats[inspected] + ' is seated here';
@@ -496,8 +485,6 @@ for (const button of document.querySelectorAll('[data-stats]')) {
   };
 }
 
-$('hall-view').onclick = () => { setPanel(false); view = 'hall'; renderTables(); };
-$('table-view').onclick = () => { setPanel(false); viewedTeam = myId; view = 'table'; renderTables(); };
 $('panel-toggle').onclick = () => {
   setPanel(!panelOpen);
   if (panelOpen && room.status !== 'finished' && tab === 'feed') {
@@ -527,14 +514,7 @@ $('tables').onclick = event => {
   renderTableDialog();
   $('table-dialog').showModal();
 };
-$('table-details').onclick = event => {
-  if (event.target.id !== 'sit') return;
-  viewedTeam = inspected;
-  view = 'table';
-  $('table-dialog').close();
-  renderTables();
-  $('table-view').focus();
-};
+
 
 function renderPicker() {
   $('team-picker').innerHTML = teams.map(team => '<button type="button" class="team-option" data-select="' + team[0] +
@@ -578,10 +558,20 @@ $('sound').onclick = async () => {
 
 $('bid').onclick = async () => {
   if (room.status === 'finished') return shared() ? online.open() : openSetup();
+  if (bidInFlight) return;
+  if (room.lead === myId) {
+    if (shared()) online.refresh();
+    return;
+  }
   if (shared()) {
-    $('bid').disabled = true;
-    await online.command('bid',{lot:room.lot,amount:nextBid(room)});
-    renderDock();
+    bidInFlight = true;
+    $('bid').setAttribute('aria-busy','true');
+    try {
+      await online.command('bid',{lot:room.lot,amount:nextBid(room)});
+    } finally {
+      bidInFlight = false;
+      $('bid').removeAttribute('aria-busy');
+    }
     return;
   }
   startClock();
@@ -606,9 +596,7 @@ const online = onlineRooms({
     if (!changed) return;
     const newRoom = snapshot.code !== room.code;
     if (newRoom) {
-      view = 'hall';
-      tab = 'feed';
-      viewedTeam = team;
+          tab = 'feed';
       seenChat = snapshot.chatId;
     }
     if (newRoom || snapshot.lot !== room.lot) passed = false;
@@ -696,6 +684,27 @@ $('send-sticker').onclick = async event => {
   const button = event.currentTarget;
   button.disabled = true;
   if (await online.command('sticker',pendingSticker)) closeStickerTray();
+  button.disabled = false;
+};
+
+$('giphy-search').onsubmit = event => {
+  event.preventDefault();
+  const query = $('giphy-query').value.trim();
+  if (!query) return;
+  window.open('https://giphy.com/search/' + encodeURIComponent(query),'_blank','noopener,noreferrer');
+};
+
+$('giphy-send').onsubmit = async event => {
+  event.preventDefault();
+  const input = $('giphy-link');
+  const gif = giphyIdFromLink(input.value);
+  if (!gif) return notify('Paste the link to a GIF or sticker on GIPHY.');
+  const button = event.currentTarget.querySelector('button');
+  button.disabled = true;
+  if (await online.command('chat',{gif})) {
+    input.value = '';
+    closeStickerTray();
+  }
   button.disabled = false;
 };
 
