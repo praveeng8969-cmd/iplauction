@@ -17,7 +17,7 @@ function call(path,{data, cookie, siteOrigin=origin}={}) {
     body:data === undefined ? undefined : JSON.stringify(data)
   }),env);
 }
-assert.match(await (await call('/')).text(),/Auction rooms/);
+assert.match(await (await call('/')).text(),/Create or join a room/);
 async function guest() {
   const response = await call('/api/me');
   assert.deepEqual(await response.json(),{ready:true});

@@ -13,16 +13,40 @@
 <header class="topbar">
   <div class="container top-inner">
     <div class="wordmark"><span class="logo" aria-hidden="true"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"><path d="m14 7 3 3M8 13l3 3m-2-2 5-5m-7 2 6-6 3 3-6 6zm6 6 6-6-3-3-6 6zm-1-3 7 7M3 21h9"/></svg></span><span>The Auction Floor<small>CRICKET DRAFT</small></span></div>
-    <div class="top-actions"><span class="practice" id="mode-label"><i></i> Practice room</span><button class="secondary room-open" id="rooms-open">Rooms</button><button id="sound" class="icon-button" aria-label="Enable auction sounds" aria-pressed="false"></button><button id="restart" class="icon-button restart" aria-label="Start a new auction"></button></div>
+    <div class="top-actions"><span class="practice" id="mode-label" hidden><i></i> Practice room</span><button class="secondary room-open" id="rooms-open" hidden>Home</button><button id="sound" class="icon-button" hidden aria-label="Enable auction sounds" aria-pressed="false"></button><button id="restart" class="icon-button restart" hidden aria-label="Start a new auction"></button></div>
   </div>
 </header>
-<main class="container">
+<main class="room-home" id="room-home" aria-labelledby="home-title">
+  <div class="home-grid container">
+    <section class="home-art"><div><h1 id="home-title">IPL Auction</h1><p>Pick a franchise, bid with friends, and build your playing XI.</p></div></section>
+    <section class="home-card" aria-labelledby="rooms-title">
+  <h2 id="rooms-title">Create or join a room</h2>
+  <div class="room-status" id="room-status" role="status"></div>
+  <p class="room-rules">2–10 players · One franchise per person</p>
+  <div id="room-guest">
+    <div class="tabs room-tabs"><button id="create-tab" aria-pressed="true">Create room</button><button id="join-tab" aria-pressed="false">Join room</button></div>
+    <form id="room-lookup" class="room-lookup" hidden>
+      <label for="join-code">Six-digit room code</label><div><input id="join-code" type="text" inputmode="numeric" maxlength="6" pattern="[0-9]{6}" placeholder="123456" autocomplete="off" required><button type="submit" class="secondary">Find room</button></div>
+    </form>
+    <div id="room-team-area">
+      <label class="guest-name" for="guest-name">Your name<input id="guest-name" maxlength="30" autocomplete="nickname" placeholder="Enter your name" required></label>
+      <h3>Choose your franchise</h3><div id="room-team-picker" class="team-picker"></div>
+      <button id="room-enter" class="primary"></button>
+    </div>
+    <section id="room-history" hidden><h3>Recent rooms on this device</h3><div id="saved-rooms"></div></section>
+    <div class="home-actions"><button id="back-practice" class="text-button">Solo practice</button><button id="resume-room" class="text-button" hidden>Return to auction</button></div>
+  </div>
+    </section>
+  </div>
+</main>
+
+<main class="container" id="auction-shell" hidden>
   <section class="intro">
     <div><div class="eyebrow"><span></span> FRANCHISE AUCTION</div><h1>The Auction Hall</h1><p>Take your seat. Raise your paddle. Build your squad.</p></div>
     <div class="view-switch" aria-label="Auction view"><button type="button" id="hall-view" aria-pressed="true">Hall view</button><button type="button" id="table-view" aria-pressed="false">Team table</button><button type="button" id="panel-toggle" aria-pressed="false">Players &amp; info</button></div>
   </section>
   <section id="room-bar" class="room-bar" aria-label="Online room controls" hidden>
-    <div class="room-bar-info"><small>ROOM CODE</small><strong id="room-code-view"></strong><button id="copy-invite" class="secondary">Copy invite</button></div>
+    <div class="room-bar-info"><small>ROOM CODE</small><strong id="room-code-view"></strong><button id="copy-invite" class="secondary">Copy invite</button><a id="whatsapp-invite" class="secondary share-whatsapp" target="_blank" rel="noopener noreferrer">Share on WhatsApp</a></div>
     <div class="room-bar-options"><span id="room-seats"></span><button class="secondary" id="settings-open" hidden>Settings</button><button class="primary" id="host-action" hidden></button><button class="secondary" id="finish-auction" hidden>Finish</button></div>
   </section>
   <div class="arena">
@@ -51,24 +75,6 @@
 </main>
 <dialog id="table-dialog"><div class="dialog-heading"><div id="table-title"></div><button class="icon-button close" aria-label="Close table details">×</button></div><div id="table-details"></div></dialog>
 <dialog id="setup-dialog"><div class="dialog-heading"><div><div class="eyebrow">PRACTICE ROOM</div><h2>Choose your franchise</h2></div><button class="icon-button close" aria-label="Close team picker">×</button></div><p>Take a table and bid against nine computer-controlled teams.</p><div id="team-picker" class="team-picker"></div><button id="start" class="primary">Start auction</button></dialog>
-<dialog id="rooms-dialog" aria-labelledby="rooms-title">
-  <div class="dialog-heading"><div><div class="eyebrow">MULTIPLAYER</div><h2 id="rooms-title">Auction rooms</h2></div><button class="icon-button close" aria-label="Close auction rooms">×</button></div>
-  <div class="room-status" id="room-status" role="status"></div>
-  <p class="room-rules">2–10 players · One franchise per person</p>
-  <div id="room-guest">
-    <div class="tabs room-tabs"><button id="create-tab" aria-pressed="true">Create room</button><button id="join-tab" aria-pressed="false">Join room</button></div>
-    <form id="room-lookup" class="room-lookup" hidden>
-      <label for="join-code">Six-digit room code</label><div><input id="join-code" type="text" inputmode="numeric" maxlength="6" pattern="[0-9]{6}" placeholder="123456" autocomplete="off" required><button type="submit" class="secondary">Find room</button></div>
-    </form>
-    <div id="room-team-area">
-      <label class="guest-name" for="guest-name">Your name<input id="guest-name" maxlength="30" autocomplete="nickname" placeholder="Enter your name" required></label>
-      <h3>Choose your franchise</h3><div id="room-team-picker" class="team-picker"></div>
-      <button id="room-enter" class="primary"></button>
-    </div>
-    <section id="room-history" hidden><h3>Recent rooms on this device</h3><div id="saved-rooms"></div></section>
-    <button id="back-practice" class="text-button" hidden>Return to practice</button>
-  </div>
-</dialog>
 <dialog id="settings-dialog" aria-labelledby="settings-title">
   <div class="dialog-heading"><div><div class="eyebrow">HOST CONTROLS</div><h2 id="settings-title">Auction settings</h2></div><button class="icon-button close" aria-label="Close settings">×</button></div>
   <form id="settings-form">

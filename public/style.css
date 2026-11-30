@@ -363,3 +363,28 @@ dialog { max-height: min(90dvh, 720px); overflow-y: auto; }
   .room-bar { gap: 4px; padding: 3px 6px; margin-bottom: 4px; }
   .room-bar button { min-height: 27px; padding: 2px 5px; }
 }
+
+.room-home { display: grid; flex: 1 1 auto; min-height: 0; align-items: safe center; overflow-y: auto; padding: max(14px,2vh) 0; }
+.home-grid { display: grid; grid-template-columns: minmax(0,1fr) minmax(330px,470px); gap: clamp(12px,2vw,28px); align-items: stretch; }
+.home-art { min-height: 360px; display: flex; align-items: flex-end; padding: clamp(18px,4vw,55px); border-radius: 13px; border: 1px solid #344964; background: linear-gradient(0deg,#09111ee8,transparent 95%),url('./assets/auction-hall.webp') center / cover; }
+.home-art h1 { font-size: clamp(32px,6vw,82px); margin-bottom: 6px; }
+.home-art p { color: #dce8f6; font-size: clamp(14px,1.5vw,19px); }
+.home-card { min-width: 0; border: 1px solid #3b4d65; border-radius: 13px; background: #141e2c; padding: clamp(13px,2vw,23px); }
+.home-card h2 { font-size: clamp(19px,2.6vw,25px); margin-bottom: 6px; }
+.home-card .room-rules { color: #aebdd1; font-size: 13px; }
+.home-card .tabs { margin-bottom: 10px; }
+.home-card .team-option { min-height: 43px; }
+.home-actions { display: flex; flex-wrap: wrap; gap: 16px; margin-top: 6px; }
+.share-whatsapp { text-decoration: none; color: #a8ffd5; border-color: #376f58; background: #17372f; }
+.share-whatsapp:hover { background: #24513f; }
+@media (max-width: 760px) {
+  .home-grid { width: min(calc(100% - 18px),470px); grid-template-columns: 1fr; gap: 7px; }
+  .home-art { min-height: 110px; padding: 11px 14px; }
+  .home-art h1 { line-height: 1; margin-bottom: 5px; }
+  .home-card .team-option { min-height: 44px; }
+  .home-card .primary { min-height: 44px; }
+}
+@media (max-width: 480px) {
+  .room-bar .share-whatsapp { min-height: 33px; padding: 3px 6px; }
+  .home-card .team-option { font-size: 12px; }
+}

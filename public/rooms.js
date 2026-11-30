@@ -33,6 +33,7 @@ export function onlineRooms({onRoom,onPractice,notify,crest}) {
   let lookup = null;
   let chosen = null;
   let busy = false;
+  let lookupRequest = 0;
   const startingUrl = new URL(location.href);
   const passedCode = startingUrl.searchParams.get('room');
   const invite = validCode.test(passedCode ?? '') ? passedCode : null;
@@ -50,10 +51,12 @@ export function onlineRooms({onRoom,onPractice,notify,crest}) {
 
   function renderBar() {
     $('room-bar').hidden = !active;
-    $('back-practice').hidden = !active;
+    $('resume-room').hidden = !active;
     if (!active) return;
     const {room,isHost} = active;
     $('room-code-view').textContent = room.code;
+    const text = 'Join my IPL auction. Room code: ' + room.code + '\n' + inviteUrl(room.code);
+    $('whatsapp-invite').href = 'https://wa.me/?text=' + encodeURIComponent(text);
     $('room-seats').textContent = Object.keys(room.seats).length + ' / ' + seatsTotal + ' tables seated' + (isHost ? ' · Host' : '') + (room.status === 'waiting' && Object.keys(room.seats).length < 2 ? ' · 2 needed to start' : '');
     $('settings-open').hidden = !isHost || room.status !== 'waiting';
     $('host-action').disabled = room.status === 'waiting' && Object.keys(room.seats).length < 2;
@@ -98,6 +101,18 @@ export function onlineRooms({onRoom,onPractice,notify,crest}) {
     if (active?.room.code === code) queuePoll();
   }
 
+  function inviteUrl(code) {
+    const url = new URL('/',location.origin);
+    url.searchParams.set('room',code);
+    return url.href;
+  }
+
+  function showAuction() {
+    $('room-home').hidden = true;
+    $('auction-shell').hidden = false;
+    for (const id of ['rooms-open','sound','restart','mode-label']) $(id).hidden = false;
+  }
+
   function enter(snapshot) {
     apply(snapshot);
     try {
@@ -106,7 +121,7 @@ export function onlineRooms({onRoom,onPractice,notify,crest}) {
       localStorage.setItem('auctionGuestName',snapshot.room.seats[snapshot.team]);
     } catch {}
     replaceRoomUrl(snapshot.room.code);
-    $('rooms-dialog').close();
+    showAuction();
     queuePoll();
   }
 
@@ -116,7 +131,7 @@ export function onlineRooms({onRoom,onPractice,notify,crest}) {
     replaceRoomUrl(null);
     renderBar();
     onPractice();
-    $('rooms-dialog').close();
+    showAuction();
   }
 
   function updateEnter() {
@@ -139,6 +154,7 @@ export function onlineRooms({onRoom,onPractice,notify,crest}) {
   }
 
   function setMode(value) {
+    lookupRequest++;
     mode = value;
     chosen = null;
     lookup = null;
@@ -162,19 +178,24 @@ export function onlineRooms({onRoom,onPractice,notify,crest}) {
     if (!validCode.test(code)) return showStatus('Enter a six-digit room code.');
     lookup = null;
     chosen = null;
+    const ticket = ++lookupRequest;
     showStatus('Finding room…');
     renderPicker();
     try {
       const result = await request('/api/rooms/' + code + '/lookup');
+      if (ticket !== lookupRequest) return;
       showStatus();
       if (result.room) return enter(result);
       lookup = result;
       renderPicker();
-    } catch (error) { showStatus(error.message); }
+    } catch (error) { if (ticket === lookupRequest) showStatus(error.message); }
   }
 
   async function open(code=null) {
-    if (!$('rooms-dialog').open) $('rooms-dialog').showModal();
+    $('room-home').hidden = false;
+    $('auction-shell').hidden = true;
+    for (const id of ['rooms-open','sound','restart','mode-label']) $(id).hidden = true;
+    $('resume-room').hidden = !active;
     ready = false;
     setMode(code ? 'join' : 'create');
     if (code) $('join-code').value = code;
@@ -244,6 +265,7 @@ export function onlineRooms({onRoom,onPractice,notify,crest}) {
     catch (error) { showStatus(error.message); }
   };
   $('back-practice').onclick = goPractice;
+  $('resume-room').onclick = () => { if (active) enter(active); };
   $('host-action').onclick = event => command(event.currentTarget.dataset.command);
   $('finish-auction').onclick = () => $('finish-dialog').showModal();
   $('confirm-finish').onclick = async event => {
@@ -253,10 +275,8 @@ export function onlineRooms({onRoom,onPractice,notify,crest}) {
     button.disabled = false;
   };
   $('copy-invite').onclick = async () => {
-    const url = new URL('/',location.origin);
-    url.searchParams.set('room',active.room.code);
     try {
-      await navigator.clipboard.writeText(url.href);
+      await navigator.clipboard.writeText(inviteUrl(active.room.code));
       notify('Room invite copied.');
     } catch {
       notify('Share room code ' + active.room.code + '.');
@@ -286,6 +306,6 @@ export function onlineRooms({onRoom,onPractice,notify,crest}) {
   };
   document.addEventListener('visibilitychange',() => { if (!document.hidden && active) queuePoll(0); });
 
-  if (invite || startingUrl.searchParams.has('online')) open(invite);
+  open(invite);
   return {command,open};
 }
