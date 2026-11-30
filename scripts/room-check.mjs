@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict';
 import { localDatabase } from './database.mjs';
 import worker from '../dist/server/index.js';
-import { bid as placeBid, lotCount, makeRoom, nextBid, playerAt, players, squadLimit, teams } from '../public/game.js';
+import { bid as placeBid, currentPool, lotCount, makeRoom, nextBid, playerAt, players, squadLimit, teams } from '../public/game.js';
 
 import { bestXI, auctionHighlights } from '../public/scoring.js';
 
@@ -96,9 +96,21 @@ assert.equal(Object.keys(fullState.room.seats).length,10);
 assert.equal(lotCount(room),250);
 for (let set=1;set<=10;set++) {
   const label = 'Set ' + String(set).padStart(2,'0');
-  assert.equal(players.filter(player => player[5] === label && player[6]?.[0] > 0).length,25);
+  assert.equal(players.filter(player => player[5] === label).length,25);
 }
-assert.equal(playerAt(started.room)[0],players[0][0]);
+assert.equal(started.room.pool,currentPool);
+assert.equal(playerAt(started.room)[0],'Virat Kohli');
+assert.equal(players[2][3],150);
+assert.equal(players[15][7],'WK');
+assert.equal(players[245][8],'RR');
+assert.equal(new Set(players.map(player => player[0])).size,250);
+const clockRoom = makeRoom('900902','practice','CHE','Host',10000);
+const originalDeadline = clockRoom.deadline;
+assert.equal(placeBid(clockRoom,'CHE',nextBid(clockRoom),15000),undefined);
+assert.equal(clockRoom.deadline,originalDeadline);
+assert.equal(placeBid(clockRoom,'MUM',nextBid(clockRoom),originalDeadline-1500),undefined);
+assert.equal(clockRoom.deadline,originalDeadline+3500);
+assert.match(placeBid(clockRoom,'CHE',nextBid(clockRoom),clockRoom.deadline),/closed/);
 assert.equal(auctionHighlights(room).highest.team,'CHE');
 assert.equal(auctionHighlights(room).best.team,'CHE');
 assert.equal(squadLimit(room),13);
@@ -109,7 +121,7 @@ const gradeRoom = makeRoom('900901','practice','CHE','Host',0);
 const fixed = [
   ...players.filter(([ ,country,role]) => country === 'India' && role === 'Wicketkeeper').slice(0,1),
   ...players.filter(([ ,country,role]) => country === 'India' && role === 'Batter').slice(0,4),
-  ...players.filter(([ ,country,role]) => country === 'India' && role === 'Bowler').slice(0,5),
+  ...players.filter(([ ,country,role]) => country === 'India' && role.toLowerCase().includes('bowler')).slice(0,5),
   ...players.filter(([ ,country,role]) => country === 'India' && role === 'All-rounder').slice(0,3),
 ];
 gradeRoom.results = fixed.map((player,index) => ({lot:players.indexOf(player),team:'CHE',price:100,index}));
@@ -136,5 +148,5 @@ const image = await call(mediaPath+'/stickers/'+imageId,{cookie:host});
 assert.equal(image.headers.get('content-type'),'image/png');
 assert.deepEqual(new Uint8Array(await image.arrayBuffer()),png);
 assert.equal((await call(mediaPath+'/stickers/'+imageId,{cookie:outsider})).status,403);
-console.log('Passed 250-player pool, ten ordered sets, sale and value awards, squad cap and XI scoring.');
+console.log('Passed 250-player pool, ten custom sets, counter-bid timing, sale and value awards, squad cap and XI scoring.');
 console.log('Passed guest sessions, room capacity, chat and private sticker uploads, bid concurrency and same-device recovery.');

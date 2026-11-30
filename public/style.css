@@ -6,8 +6,8 @@
   --muted: #a4afbf;
   --ink: #f3f5f8;
   --gold: #f3bd64;
-  --title: Georgia, "Times New Roman", serif;
-  font-family: Inter, "Segoe UI", system-ui, sans-serif;
+  --title: -apple-system, BlinkMacSystemFont, "SF Pro Display", "Segoe UI", system-ui, sans-serif;
+  font-family: -apple-system, BlinkMacSystemFont, "SF Pro Text", "Segoe UI", system-ui, sans-serif;
 }
 * { box-sizing: border-box; }
 body { margin: 0; background: radial-gradient(ellipse at 50% -30%, #243045, transparent 58%), var(--bg); color: var(--ink); min-height: 100svh; }
@@ -420,4 +420,34 @@ dialog { max-height: min(90dvh, 720px); overflow-y: auto; }
 #stickers-open { padding-inline: 7px; min-height: 39px; font-size: 18px; }
 @media (max-width:760px) {
   .report-tools select { font-size: 16px; }
+}
+
+#stats-open { color: #f4cc80; border-color: #635337; }
+#stats-dialog { width: min(650px,calc(100% - 24px)); max-height: min(86dvh,720px); flex-direction: column; overflow: hidden; }
+#stats-dialog[open] { display: flex; }
+#stats-dialog .dialog-heading { margin-bottom: 8px; }
+.stats-tabs { display: flex; flex-wrap: wrap; gap: 5px; padding-bottom: 8px; }
+.stats-tabs button { min-height: 36px; padding: 5px 8px; font-size: 13px; }
+.stats-tabs button[aria-pressed="true"] { color: #172134; background: var(--gold); border-color: var(--gold); }
+#stats-items { min-height: 0; overflow-y: auto; overscroll-behavior: contain; padding-right: 5px; }
+.sale-screen { position: fixed; z-index: 30; inset: 0; pointer-events: none; display: grid; place-items: center; overflow: hidden; isolation: isolate; background: radial-gradient(ellipse at 52% 55%,color-mix(in srgb,var(--sold-team) 31%,#071223),#070c17 77%); color: #fff; animation: sale-fade 3.55s both; }
+.sale-spotlight { position: absolute; inset: -30%; z-index: -1; background: repeating-linear-gradient(118deg, transparent 0 20%,color-mix(in srgb,var(--sold-team) 14%,transparent) 20.1% 21%,transparent 21.2% 36%); transform: translateX(-30%); animation: sale-sweep 1.2s ease-out forwards; }
+.sale-streaks { position: absolute; inset: 0; z-index: -1; }
+.sale-streaks i { display: block; position: absolute; top: 28%; width: 40vw; height: 1px; background: linear-gradient(90deg,transparent,var(--sold-team),transparent); rotate: -25deg; animation: sale-streak 1.25s ease-out both; }
+.sale-streaks i:nth-child(2) { top: 70%; right: -15%; animation-delay: .1s; }
+.sale-streaks i:nth-child(3) { top: 57%; left: -12%; animation-delay: .21s; }
+.sale-hero { width: min(720px, calc(100% - 32px)); display: grid; justify-items: center; gap: clamp(6px,1.7dvh,15px); padding: clamp(16px,5dvh,52px) 14px; border-block: 1px solid color-mix(in srgb,var(--sold-team) 84%,transparent); background: linear-gradient(90deg,transparent,#0c1628c9 16% 84%,transparent); text-align: center; animation: sale-card .5s cubic-bezier(.2,.7,.2,1) both; }
+.sale-label { font-size: clamp(14px,3vw,25px); font-weight: 900; letter-spacing: .34em; color: var(--sold-team); }
+.sale-hero .crest { width: clamp(45px,13dvh,115px); height: clamp(45px,13dvh,115px); filter: drop-shadow(0 0 24px color-mix(in srgb,var(--sold-team) 58%,transparent)); }
+.sale-hero h2 { font-family: var(--title); font-size: clamp(27px,6.6vw,74px); font-weight: 850; letter-spacing: -.045em; line-height: 1; }
+.sale-hero p { font-size: clamp(13px,2.6vw,23px); color: #dce6f5; }
+.sale-hero p strong { color: #fff; }
+.sale-hero b { font-size: clamp(32px,7vw,76px); color: var(--sold-team); font-weight: 880; line-height: 1.02; letter-spacing: -.055em; }
+@keyframes sale-fade { 0%,100% { opacity: 0; } 8%,89% { opacity: 1; } }
+@keyframes sale-card { from { transform: translateY(22px) scale(.94); opacity: 0; } to { transform: translateY(0) scale(1); opacity: 1; } }
+@keyframes sale-sweep { to { transform: translateX(6%); } }
+@keyframes sale-streak { from { transform: translateX(-30vw); opacity: 0; } 40% { opacity: .8; } to { transform: translateX(60vw); opacity: 0; } }
+@media (max-width: 480px) { .top-actions { gap: 4px; } }
+@media (prefers-reduced-motion: reduce) {
+  .sale-screen,.sale-hero,.sale-spotlight,.sale-streaks i { animation: none; }
 }

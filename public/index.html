@@ -13,7 +13,7 @@
 <header class="topbar">
   <div class="container top-inner">
     <div class="wordmark"><span class="logo" aria-hidden="true"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"><path d="m14 7 3 3M8 13l3 3m-2-2 5-5m-7 2 6-6 3 3-6 6zm6 6 6-6-3-3-6 6zm-1-3 7 7M3 21h9"/></svg></span><span>The Auction Floor<small>CRICKET DRAFT</small></span></div>
-    <div class="top-actions"><span class="practice" id="mode-label" hidden><i></i> Practice room</span><button class="secondary room-open" id="rooms-open" hidden>Home</button><button id="sound" class="icon-button" hidden aria-label="Enable auction sounds" aria-pressed="false"></button><button id="restart" class="icon-button restart" hidden aria-label="Start a new auction"></button></div>
+    <div class="top-actions"><span class="practice" id="mode-label" hidden><i></i> Practice room</span><button class="secondary room-open" id="rooms-open" hidden>Home</button><button id="stats-open" class="icon-button" type="button" hidden aria-label="Auction stats" title="Auction stats" aria-haspopup="dialog"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 4v16h16M8 16v-4m5 4V7m5 9v-6"/></svg></button><button id="sound" class="icon-button" hidden aria-label="Enable auction sounds" aria-pressed="false"></button><button id="restart" class="icon-button restart" hidden aria-label="Start a new auction"></button></div>
   </div>
 </header>
 <main class="room-home" id="room-home" aria-labelledby="home-title">
@@ -62,7 +62,7 @@
       <div class="panel-head"><span class="panel-symbol" id="activity-icon" aria-hidden="true"></span><h2>Room activity</h2></div>
       <div class="tabs" aria-label="Information view"><button id="feed-tab" aria-pressed="true">Auction</button><button id="pool-tab" aria-pressed="false">Upcoming</button><button id="squad-tab" aria-pressed="false">My squad</button><button id="chat-tab" aria-pressed="false" hidden>Chat<span id="unread" hidden></span></button></div>
       <div id="report-tools" class="report-tools"><label for="report-view" class="sr-only">Auction report</label><select id="report-view"><option value="overview">Live feed & awards</option><option value="sold">Sold players</option><option value="unsold">Unsold players</option><option value="teams">Team balances</option></select></div>
-      <div id="pool-tools" class="pool-tools" hidden><label for="player-search" class="sr-only">Search players</label><input id="player-search" type="search" placeholder="Search name, country, set" autocomplete="off"><label for="player-role" class="sr-only">Player role</label><select id="player-role"><option value="">All roles</option><option>Batter</option><option>Bowler</option><option>All-rounder</option><option>Wicketkeeper</option></select><label for="player-set" class="sr-only">Auction set</label><select id="player-set"><option value="">All sets</option></select></div>
+      <div id="pool-tools" class="pool-tools" hidden><label for="player-search" class="sr-only">Search players</label><input id="player-search" type="search" placeholder="Search name, country, set" autocomplete="off"><label for="player-role" class="sr-only">Slot category</label><select id="player-role"><option value="">All categories</option></select><label for="player-set" class="sr-only">Auction set</label><select id="player-set"><option value="">All sets</option></select></div>
       <div id="activity-body" class="activity-body"></div>
       <div id="sticker-tray" class="sticker-tray" hidden>
         <div id="reaction-grid" class="reaction-grid" aria-label="Reaction stickers"></div>
@@ -79,6 +79,18 @@
     <div class="dock-actions"><button class="secondary" id="pass">Pass</button><button class="primary" id="bid"></button></div>
   </section>
 </main>
+<div class="sale-screen" id="sale-screen" role="status" aria-live="polite" hidden>
+  <div class="sale-spotlight"></div>
+  <div class="sale-streaks" aria-hidden="true"><i></i><i></i><i></i></div>
+  <div class="sale-hero" id="sale-hero"></div>
+</div>
+<dialog id="stats-dialog" aria-labelledby="stats-title">
+  <div class="dialog-heading"><h2 id="stats-title">Auction stats</h2><button class="icon-button close" type="button" aria-label="Close auction stats">×</button></div>
+  <div class="stats-tabs" aria-label="Choose auction stats">
+    <button type="button" class="secondary" data-stats="upcoming">Upcoming</button><button type="button" class="secondary" data-stats="sold">Sold</button><button type="button" class="secondary" data-stats="unsold">Unsold</button><button type="button" class="secondary" data-stats="teams">Balances</button><button type="button" class="secondary" data-stats="overview">Awards</button>
+  </div>
+  <div id="stats-items"></div>
+</dialog>
 <dialog id="table-dialog"><div class="dialog-heading"><div id="table-title"></div><button class="icon-button close" aria-label="Close table details">×</button></div><div id="table-details"></div></dialog>
 <dialog id="setup-dialog"><div class="dialog-heading"><div><div class="eyebrow">PRACTICE ROOM</div><h2>Choose your franchise</h2></div><button class="icon-button close" aria-label="Close team picker">×</button></div><p>Take a table and bid against nine computer-controlled teams.</p><div id="team-picker" class="team-picker"></div><button id="start" class="primary">Start auction</button></dialog>
 <dialog id="settings-dialog" aria-labelledby="settings-title">

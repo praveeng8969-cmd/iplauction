@@ -1,5 +1,5 @@
 import { stickers } from '../public/stickers.js';
-import { teams, poolFor, lotCount, playerAt, lotBase, mysteryLot, makeRoom, startLot, addEvent, bid, advance } from '../public/game.js';
+import { teams, poolFor, lotCount, orderedPool, playerAt, lotBase, mysteryLot, makeRoom, startLot, addEvent, bid, advance } from '../public/game.js';
 
 export const roomCode = /^\d{6}$/;
 export const defaults = {seconds:20,purse:12000,mystery:false,bonus:true};
@@ -106,7 +106,7 @@ function makeChange(room,user,command,data,now) {
   if (command === 'start') {
     if (room.status !== 'waiting') return error('The auction has already started.',409);
     if (Object.keys(room.members).length < 2) return error('Seat at least two franchises before starting.',409);
-    if (room.pool !== 'ipl-experienced-v1' && room.settings.mystery) {
+    if (!orderedPool(room) && room.settings.mystery) {
       room.order = poolFor(room).map((_,index) => index);
       for (let i=room.order.length-1;i>0;i--) {
         const j = crypto.getRandomValues(new Uint32Array(1))[0] % (i+1);

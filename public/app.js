@@ -1,4 +1,4 @@
-import { teams, poolFor, lotCount, duration, lotDuration, lotBase, mysteryLot, playerAt, squadLimit, earnedBonus, format, makeRoom, balance, roster, nextBid, bid, advance, practiceBid } from './game.js';
+import { teams, poolFor, lotCount, playerCategory, duration, lotDuration, lotBase, mysteryLot, playerAt, squadLimit, earnedBonus, format, makeRoom, balance, roster, nextBid, bid, advance, practiceBid } from './game.js';
 import { onlineRooms } from './rooms.js';
 import { stickers, stickerLimit } from './stickers.js';
 import { bestXI, statSummary, playerRating, auctionHighlights } from './scoring.js';
@@ -41,6 +41,9 @@ let renderedChat = null;
 let poolPage = 1;
 let poolRendered = null;
 let report = 'overview';
+let statsView = 'upcoming';
+let saleKey = '';
+let saleTimeout;
 let setOptionsPool;
 let pendingSticker = null;
 let panelOpen = false;
@@ -48,6 +51,9 @@ const shared = () => room.mode === 'online';
 
 function reset() {
   clockOffset = 0;
+  saleKey = '';
+  clearTimeout(saleTimeout);
+  $('sale-screen').hidden = true;
   myId = selected;
   viewedTeam = myId;
   room = makeRoom('PRACTICE','practice',myId,'You',Date.now());
@@ -111,9 +117,9 @@ function renderStage() {
   const lead = room.lead ? format(room.price) : (room.status === 'result' ? 'Unsold' : '—');
   $('live').innerHTML = live && room.status === 'bidding' ? '<i></i> BIDDING LIVE' : finished ? 'COMPLETE' : room.status === 'result' ? 'LOT CLOSED' : room.status === 'paused' ? 'PAUSED' : 'READY TO BID';
   $('stage').innerHTML = '<div class="stage-board"><div class="stage-set">' +
-    (finished ? 'FINAL RESULTS' : 'LOT ' + String(room.lot + 1).padStart(2,'0') + ' / ' + lotCount(room) + ' · ' + set.toUpperCase()) +
+    (finished ? 'FINAL RESULTS' : 'LOT ' + String(room.lot + 1).padStart(2,'0') + ' / ' + lotCount(room) + ' · ' + set.toUpperCase() + (revealed?.[7] ? ' · ' + playerCategory(revealed).toUpperCase() : '')) +
     '</div><h2>' + (finished ? 'Auction complete' : name) + '</h2><div class="player-meta">' +
-    (finished ? room.results.filter(result => result.team).length + ' players sold across the hall' : revealed ? country + ' · ' + role : 'Revealed when this lot closes') +
+    (finished ? room.results.filter(result => result.team).length + ' players sold across the hall' : revealed ? country + ' · ' + role + (revealed[8] ? ' · Prev. ' + revealed[8] : '') : 'Revealed when this lot closes') +
     '</div>' + (revealed?.[6] && !finished ? '<div class="stage-stat">' + statSummary(revealed) + ' · ' + playerRating(revealed).toFixed(1) + '/10</div>' : '') +
     (finished ? '<div class="price-row"><div></div>' + stat('YOUR SQUAD',roster(room,myId).length + ' players') + '<div></div></div>' :
       '<div class="price-row">' + stat('BASE PRICE',format(base)) + '<div class="lead-price"><span>' + leadLabel + '</span><strong>' + lead + '</strong></div><div><span>TIME LEFT</span><strong id="clock"></strong></div></div>') +
@@ -216,21 +222,38 @@ function finalRanking() {
     '</small></span><b>' + score.toFixed(1) + '<small>/10</small></b></div>').join('');
 }
 
+function upcomingSchedule() {
+  if (room.status === 'finished') return [];
+  if (room.upcoming?.length) return room.upcoming;
+  const start = room.status === 'waiting' ? 0 : room.lot+1;
+  return poolFor(room).slice(start).map((player,index) => ({lot:start+index,player}));
+}
+
+function upcomingRow({lot,player}) {
+  if (!player) return '<div class="pool-row">Lot ' + (lot+1) + ' · Mystery player</div>';
+  const [name,country,,price,,set] = player;
+  return '<div class="pool-row"><div><strong>' + name + '</strong><small>Lot ' + (lot+1) + ' · ' + set +
+    ' · ' + playerCategory(player) + ' · ' + country + (player[8] ? ' · Prev. ' + player[8] : '') +
+    '</small><small>' + statSummary(player) + '</small></div><b>' + format(price) + '<small>' +
+    playerRating(player).toFixed(1) + '/10</small></b></div>';
+}
+
 function renderPool(resetScroll = false) {
   const all = poolFor(room);
   const start = room.status === 'waiting' ? 0 : room.lot+1;
-  const schedule = room.status === 'finished' ? [] : room.upcoming?.length ? room.upcoming :
-    all.slice(start).map((player,index) => ({lot:start+index,player}));
+  const schedule = upcomingSchedule();
   const query = $('player-search').value.trim().toLowerCase();
-  const role = $('player-role').value;
   if (setOptionsPool !== room.pool) {
     setOptionsPool = room.pool;
     $('player-set').replaceChildren(new Option('All sets',''),...[...new Set(all.map(player => player[5]))].map(set => new Option(set,set)));
+    const categories = new Map(all.map(player => [player[7] ?? player[2],playerCategory(player)]));
+    $('player-role').replaceChildren(new Option('All categories',''),...[...categories].map(([code,name]) => new Option(name,code)));
   }
   const selectedSet = $('player-set').value;
+  const role = $('player-role').value;
   const rows = schedule.filter(({player}) => player ?
-    (!role || player[2] === role) && (!selectedSet || player[5] === selectedSet) &&
-    (!query || [player[0],player[1],player[5]].some(field => field.toLowerCase().includes(query))) :
+    (!role || (player[7] ?? player[2]) === role) && (!selectedSet || player[5] === selectedSet) &&
+    (!query || [player[0],player[1],player[5],playerCategory(player),player[7] ?? '',player[8] ?? ''].some(field => field.toLowerCase().includes(query))) :
     !role && !selectedSet && !query);
   const pageSize = 25;
   poolPage = Math.min(poolPage,Math.max(1,Math.ceil(rows.length/pageSize)));
@@ -239,13 +262,7 @@ function renderPool(resetScroll = false) {
   poolRendered = key;
   const current = rows.slice((poolPage-1)*pageSize,poolPage*pageSize);
   $('activity-body').innerHTML = '<p class="pool-count">' + rows.length + ' upcoming · IPL 2022–26 stats</p>' +
-    (current.length ? current.map(({lot,player}) => {
-      if (!player) return '<div class="pool-row">Lot ' + (lot+1) + ' · Mystery player</div>';
-      const [name,country,position,price,,set] = player;
-      return '<div class="pool-row"><div><strong>' + name + '</strong><small>Lot ' + (lot+1) + ' · ' + set +
-        ' · ' + position + ' · ' + country + '</small><small>' + statSummary(player) +
-        '</small></div><b>' + format(price) + '<small>' + playerRating(player).toFixed(1) + '/10</small></b></div>';
-    }).join('') : '<p class="empty">No upcoming players match your filters.</p>') +
+    (current.length ? current.map(upcomingRow).join('') : '<p class="empty">No upcoming players match your filters.</p>') +
     (rows.length > pageSize ? '<div class="pool-pagination"><button class="secondary" data-pool-page="' + (poolPage-1) + '"' +
       (poolPage === 1 ? ' disabled' : '') + '>Previous</button><span>' + poolPage + ' / ' + Math.ceil(rows.length/pageSize) +
       '</span><button class="secondary" data-pool-page="' + (poolPage+1) + '"' +
@@ -253,8 +270,8 @@ function renderPool(resetScroll = false) {
   if (resetScroll) $('activity-body').scrollTop = 0;
 }
 
-function renderReport() {
-  if (report === 'teams') {
+function renderReport(view = report) {
+  if (view === 'teams') {
     return '<h3 class="list-heading">Available purse</h3>' + teams.map(([id,name]) => {
       const empty = shared() && !Object.hasOwn(room.seats,id);
       return '<div class="report-team">' + crest(teamById[id]) + '<span><strong>' + name +
@@ -262,8 +279,8 @@ function renderReport() {
         '</small></span><b>' + (empty ? '—' : format(balance(room,id))) + '</b></div>';
     }).join('');
   }
-  if (report === 'sold' || report === 'unsold') {
-    const sold = report === 'sold';
+  if (view === 'sold' || view === 'unsold') {
+    const sold = view === 'sold';
     const results = room.results.filter(entry => Boolean(entry.team) === sold).reverse();
     return '<h3 class="list-heading">' + results.length + (sold ? ' sold' : ' unsold') + '</h3>' +
       (results.length ? results.map(({lot,team,price}) => {
@@ -279,6 +296,41 @@ function renderReport() {
       ' · ' + format(entry.price) + (entry.live ? ' · Live' : '') + '</span>' : '—</strong>') + '</div>';
   return '<div class="awards">' + award('Highest bid',highest) + award('Best pick · value for price',best) + '</div>' +
     (room.status === 'finished' ? finalRanking() : room.events.slice(0,12).map(feedItem).join(''));
+}
+
+function renderStats() {
+  const items = $('stats-items');
+  for (const button of document.querySelectorAll('[data-stats]')) {
+    button.setAttribute('aria-pressed',button.dataset.stats === statsView);
+  }
+  if (statsView !== 'upcoming') {
+    items.innerHTML = renderReport(statsView);
+    return;
+  }
+  const rows = upcomingSchedule();
+  items.innerHTML = '<p class="pool-count">' + rows.length + ' upcoming lots</p>' +
+    (rows.length ? rows.map(upcomingRow).join('') : '<p class="empty">No upcoming lots.</p>');
+}
+
+function showSale(result) {
+  if (!result?.team) return;
+  const key = room.code + ':' + result.lot;
+  if (saleKey === key) return;
+  const player = playerAt(room,result.lot);
+  if (!player) return;
+  const team = teamById[result.team];
+  saleKey = key;
+  const screen = $('sale-screen');
+  clearTimeout(saleTimeout);
+  screen.style.setProperty('--sold-team',team[2]);
+  $('sale-hero').innerHTML = '<span class="sale-label">SOLD</span>' + crest(team) +
+    '<h2>' + player[0] + '</h2><p>Sold to <strong>' + team[1] + '</strong> for</p><b>' +
+    format(result.price) + '</b>';
+  screen.hidden = true;
+  requestAnimationFrame(() => {
+    if (saleKey === key) screen.hidden = false;
+  });
+  saleTimeout = setTimeout(() => { screen.hidden = true; },3550);
 }
 
 function setPanel(open) {
@@ -419,6 +471,8 @@ function render() {
   renderTables();
   renderDock();
   renderActivity();
+  if ($('stats-dialog').open) renderStats();
+  if (room.status === 'result') showSale(room.results.at(-1));
   if ($('table-dialog').open) renderTableDialog();
 }
 
@@ -427,6 +481,19 @@ function notify(message) {
   $('toast').classList.add('visible');
   clearTimeout(toastTimer);
   toastTimer = setTimeout(() => $('toast').classList.remove('visible'),2500);
+}
+
+$('stats-open').onclick = () => {
+  renderStats();
+  $('stats-items').scrollTop = 0;
+  $('stats-dialog').showModal();
+};
+for (const button of document.querySelectorAll('[data-stats]')) {
+  button.onclick = () => {
+    statsView = button.dataset.stats;
+    renderStats();
+    $('stats-items').scrollTop = 0;
+  };
 }
 
 $('hall-view').onclick = () => { setPanel(false); view = 'hall'; renderTables(); };
@@ -551,6 +618,12 @@ const online = onlineRooms({
       if (['sold','unsold','bonus'].includes(latest.kind)) sound('result');
     }
     const finished = snapshot.status === 'finished' && room.status !== 'finished';
+    const finalSale = !newRoom && finished && snapshot.results.length > room.results.length;
+    if (newRoom) {
+      saleKey = '';
+      clearTimeout(saleTimeout);
+      $('sale-screen').hidden = true;
+    }
     room = snapshot;
     if (finished) {
       tab = 'feed';
@@ -562,6 +635,7 @@ const online = onlineRooms({
     live = true;
     $('mode-label').innerHTML = '<i></i> Online room';
     render();
+    if (finalSale) showSale(room.results.at(-1));
   },
   onPractice() {
     $('mode-label').innerHTML = '<i></i> Practice room';

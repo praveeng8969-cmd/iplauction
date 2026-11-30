@@ -1,5 +1,6 @@
 import { auctionPlayers } from './players.js';
 import { experiencedPlayers } from './experienced.js';
+import { customPlayers } from './custom-players.js';
 
 export const teams = [
   ['CHE','Chennai Super Kings','#f6c54d'], ['MUM','Mumbai Indians','#65a9ff'],
@@ -33,8 +34,16 @@ const legacyPlayers = [
 export const duration = 20000;
 export const purse = 12000;
 export const maxSquad = 13;
-export const players = experiencedPlayers;
-export const poolFor = room => room.pool === 'ipl-experienced-v1' ? experiencedPlayers : room.pool === 'ipl-2026' ? auctionPlayers : legacyPlayers;
+export const players = customPlayers;
+export const currentPool = 'ipl-custom-v1';
+export const categoryNames = {
+  MARQ:'Marquee', BAT:'Batter', WK:'Wicketkeeper', AR:'All-rounder', FAST:'Fast bowler', SPIN:'Spinner',
+  UBAT:'Uncapped batter', UAR:'Uncapped all-rounder', UWK:'Uncapped wicketkeeper',
+  UFAST:'Uncapped fast bowler', USPIN:'Uncapped spinner'
+};
+export const playerCategory = player => categoryNames[player?.[7]] ?? player?.[2] ?? '';
+export const orderedPool = room => [currentPool,'ipl-experienced-v1'].includes(room.pool);
+export const poolFor = room => room.pool === currentPool ? customPlayers : room.pool === 'ipl-experienced-v1' ? experiencedPlayers : room.pool === 'ipl-2026' ? auctionPlayers : legacyPlayers;
 export const lotCount = room => poolFor(room).length;
 export const varietyBonus = 500;
 export function playerAt(room,lot=room.lot) {
@@ -44,7 +53,7 @@ export function playerAt(room,lot=room.lot) {
 export const lotBase = room => playerAt(room)?.[3] ?? room.base;
 export const lotDuration = room => (room.settings?.seconds ?? duration / 1000) * 1000;
 export const squadLimit = () => maxSquad;
-export const mysteryLot = (room, lot = room.lot) => Boolean(room.pool !== 'ipl-experienced-v1' && room.settings?.mystery && [4, 9, 14].includes(lot));
+export const mysteryLot = (room, lot = room.lot) => Boolean(!orderedPool(room) && room.settings?.mystery && [4, 9, 14].includes(lot));
 
 export function roleGroup(label) {
   if (label.toLowerCase().includes('bowler')) return 'bowler';
@@ -65,7 +74,7 @@ export function addEvent(room, event) {
 }
 
 export function makeRoom(code, mode, team, name, now) {
-  const room = {code, mode, pool:'ipl-experienced-v1', status:'waiting', lot:0, deadline:null, nextAt:null, lead:null, price:0,
+  const room = {code, mode, pool:currentPool, status:'waiting', lot:0, deadline:null, nextAt:null, lead:null, price:0,
     seats:{[team]:name}, host:team, events:[], eventId:0, results:[], raised:[]};
   addEvent(room,{kind:'room'});
   if (mode === 'practice') startLot(room, now);
@@ -104,7 +113,8 @@ export function bid(room, team, amount, now) {
   if (amount > balance(room, team)) return 'Your remaining purse is too low.';
   room.lead = team;
   room.price = amount;
-  room.deadline = now + lotDuration(room);
+  // Keep the original clock unless a counter-bid would otherwise have less than five seconds.
+  room.deadline = Math.max(room.deadline,now + Math.min(5000,lotDuration(room)-1000));
   room.raised = [team];
   addEvent(room,{kind:'bid', team, price:amount, lot:room.lot});
 }

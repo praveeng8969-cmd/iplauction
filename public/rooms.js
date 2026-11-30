@@ -1,4 +1,4 @@
-import { teams } from './game.js';
+import { teams, orderedPool } from './game.js';
 
 const $ = id => document.getElementById(id);
 const validCode = /^\d{6}$/;
@@ -111,7 +111,7 @@ export function onlineRooms({onRoom,onPractice,notify,crest}) {
   function showAuction() {
     $('room-home').hidden = true;
     $('auction-shell').hidden = false;
-    for (const id of ['rooms-open','sound','restart','mode-label']) $(id).hidden = false;
+    for (const id of ['rooms-open','sound','restart','stats-open','mode-label']) $(id).hidden = false;
   }
 
   function enter(snapshot) {
@@ -195,7 +195,7 @@ export function onlineRooms({onRoom,onPractice,notify,crest}) {
   async function open(code=null) {
     $('room-home').hidden = false;
     $('auction-shell').hidden = true;
-    for (const id of ['rooms-open','sound','restart','mode-label']) $(id).hidden = true;
+    for (const id of ['rooms-open','sound','restart','stats-open','mode-label']) $(id).hidden = true;
     $('resume-room').hidden = !active;
     ready = false;
     setMode(code ? 'join' : 'create');
@@ -285,7 +285,7 @@ export function onlineRooms({onRoom,onPractice,notify,crest}) {
   };
   $('settings-open').onclick = () => {
     const form = $('settings-form');
-    $('mystery-setting').hidden = active.room.pool === 'ipl-experienced-v1';
+    $('mystery-setting').hidden = orderedPool(active.room);
     for (const [key,value] of Object.entries(active.room.settings)) {
       const control = form.elements.namedItem(key);
       if (!control) continue;

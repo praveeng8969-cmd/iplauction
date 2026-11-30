@@ -12,10 +12,14 @@ Use the project’s native Vercel Functions deployment and connect a private Ver
 
 ## Player data and XI scoring
 
-- New rooms use 250 real cricketers with recorded IPL batting or bowling from 2022–2026. The ten sets contain 25 players each and run in order. Players are sorted by IPL runs, wickets, and appearances, with game reserve prices assigned by set. Older rooms resume their original pool.
+- New rooms use the supplied slot sheet in player ID order. It assigns 250 lots across ten sets of 25, with the provided categories and reserve prices. The 21 incomplete entries are filled with distinct real IPL players with recorded performances, keeping the requested category and price. Their replacements are listed in the importer. Older rooms resume their original player pool.
 - Match records and player identity aliases come from [Cricsheet](https://cricsheet.org/downloads/) and its [player register](https://cricsheet.org/register/), used under the [ODC Attribution License](https://cricsheet.org/licensing/). Profiles were cross-referenced with the [IPL auction list](https://www.iplt20.com/cms/files/jot2qw8s50z1/6I7aEzrceYYpeUVi2qZm3/ce1814c9d6d5b2a8e112f45202804884/TATA-IPL-2026-Auction-List-8.12.25.pdf), [2026 profiles](https://github.com/aadi-jn/indian-premier-league) and [squad classifications](https://github.com/Sami-Ullah-Khattak/IPL-2026---Complete-Dataset/blob/main/squads.csv).
-- The 13-player squad is shown in My squad. The proposed XI is scored out of ten, weighted 80% for role-specific IPL performance and 20% for lineup balance. The game checks for a wicketkeeper, four batting options, five bowling options, and at most four overseas players. Short XIs receive a proportional score.
+- The 13-player squad is shown in My squad. The proposed XI is scored out of ten, weighted 80% for role-specific IPL performance and 20% for lineup balance. The game checks for a wicketkeeper, four batting options, five bowling options, and at most four overseas players. Short XIs receive a proportional score. Players without a matched IPL match record receive a neutral 5/10.
 - Public auction reports show upcoming lots, sold and unsold players, and the available purse of each active team. Highest bid includes the current leading bid. Best pick compares the player's IPL rating with the square root of the purchase price, so a strong player bought cheaply is rewarded.
+
+## Auction timing
+
+Bids preserve the lot deadline when five or more seconds remain. A bid in the last five seconds leaves five seconds to counter. The clock never returns to the full lot duration.
 
 ## Chat stickers
 
