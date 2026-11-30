@@ -3,7 +3,7 @@ import { localDatabase } from './database.mjs';
 import worker from '../dist/server/index.js';
 import { bid as placeBid, currentPool, lotCount, makeRoom, nextBid, playerAt, players, squadLimit, teams } from '../public/game.js';
 
-import { featuredGifs, giphySearchResults } from '../public/gifs.js';
+import { gifCategories, featuredGifs, giphySearchResults } from '../public/gifs.js';
 import { bestXI, finalStandings, auctionHighlights, playerRating, iplMarketPrice } from '../public/scoring.js';
 
 const origin = 'http://localhost:4173';
@@ -121,6 +121,11 @@ assert.equal(clockRoom.deadline,originalDeadline-1500+15000);
 assert.match(placeBid(clockRoom,'CHE',nextBid(clockRoom),clockRoom.deadline),/closed/);
 const [featured] = featuredGifs('kohli cricket');
 assert.ok(featured.id && featured.preview.endsWith('200w.webp'));
+assert.ok(featuredGifs().length >= 80);
+assert.ok(featuredGifs('cat',false,'Animals').length >= 3);
+for (const term of ['dance','pokemon','birthday','vadivelu','gaming','money']) assert.ok(featuredGifs(term).length,term);
+assert.ok(gifCategories.every(category => featuredGifs('',false,category).length > 0));
+assert.equal(featuredGifs('kohli',false,'Animals').length,0);
 assert.deepEqual(featuredGifs('no matching gif'),[]);
 const remotePreview = 'https://media1.giphy.com/media/' + featured.id + '/200w.webp?cid=test';
 assert.deepEqual(giphySearchResults([{id:featured.id,title:'Cricket',

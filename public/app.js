@@ -1,7 +1,7 @@
 import { teams, poolFor, lotCount, playerCategory, duration, lotDuration, lotBase, mysteryLot, playerAt, squadLimit, earnedBonus, format, makeRoom, balance, roster, nextBid, bid, advance, practiceBid } from './game.js';
 import { onlineRooms } from './rooms.js';
 import { giphyIdPattern, stickers, stickerLimit } from './stickers.js';
-import { featuredGifs, gifMedia, giphySearchResults } from './gifs.js';
+import { featuredGifs, gifCategories, gifMedia, giphySearchResults } from './gifs.js';
 import { finalStandings, statSummary, playerRating, iplMarketPrice, auctionHighlights } from './scoring.js';
 
 const $ = id => document.getElementById(id);
@@ -53,6 +53,7 @@ let setOptionsPool;
 let pendingSticker = null;
 let gifRequest;
 let gifConfig;
+let gifChoices = [];
 let bidInFlight = false;
 let panelOpen = false;
 let standings = [];
@@ -879,7 +880,15 @@ function closeGifTray() {
 
 function showGifs(items, status) {
   $('gif-status').textContent = status;
-  $('gif-grid').replaceChildren(...items.map(({id,title,preview}) => {
+  gifChoices = items;
+  $('gif-grid').replaceChildren();
+  showMoreGifs();
+}
+
+function showMoreGifs() {
+  const grid = $('gif-grid');
+  const offset = grid.childElementCount;
+  grid.append(...gifChoices.slice(offset,offset+18).map(({id,title,preview}) => {
     const button = document.createElement('button');
     button.type = 'button';
     button.className = 'gif-result';
@@ -905,15 +914,46 @@ function showGifs(items, status) {
     };
     return button;
   }));
+  $('gif-more').hidden = grid.childElementCount >= gifChoices.length;
 }
+
+function highlightGifCategory(category) {
+  for (const button of $('gif-categories').children) {
+    button.setAttribute('aria-pressed',button.dataset.category === category);
+  }
+}
+
+function browseGifs(category = '') {
+  gifRequest?.abort();
+  $('giphy-query').value = '';
+  highlightGifCategory(category);
+  showGifs(featuredGifs('',reducedMotion.matches,category),category ? category + ' · Tap to send' : 'Featured GIFs · Tap to send');
+}
+
+$('gif-categories').replaceChildren(...['',...gifCategories].map(category => {
+  const button = document.createElement('button');
+  button.type = 'button';
+  button.className = 'secondary';
+  button.dataset.category = category;
+  button.textContent = category || 'All';
+  button.onclick = () => browseGifs(category);
+  return button;
+}));
+
+$('gif-more').onclick = () => {
+  const offset = $('gif-grid').childElementCount;
+  showMoreGifs();
+  $('gif-grid').children[offset]?.focus();
+};
 
 $('gifs-open').onclick = () => {
   if (!$('gif-tray').hidden) return closeGifTray();
   closeStickerTray();
   $('gif-tray').hidden = false;
   $('gifs-open').setAttribute('aria-expanded',true);
-  $('giphy-query').value = '';
-  showGifs(featuredGifs('',reducedMotion.matches),'Featured reactions · Tap to send');
+  $('gif-tray').scrollTop = 0;
+  $('gif-categories').scrollLeft = 0;
+  browseGifs();
 };
 
 $('gif-tray').addEventListener('keydown',event => {
@@ -929,8 +969,9 @@ $('giphy-search').onsubmit = async event => {
   const request = new AbortController();
   gifRequest = request;
   const query = $('giphy-query').value.trim();
+  if (!query) return browseGifs();
+  highlightGifCategory('');
   const local = featuredGifs(query,reducedMotion.matches);
-  if (!query) return showGifs(local,'Featured reactions · Tap to send');
   showGifs(local,local.length ? 'Featured matches' : 'Searching…');
   let unavailable = false;
   try {
@@ -956,7 +997,7 @@ $('giphy-search').onsubmit = async event => {
     unavailable = true;
   }
   showGifs(local,local.length ? 'Featured matches · Tap to send' : unavailable ?
-    'GIPHY search is unavailable. Try “cricket” or “money”.' : 'No featured matches. Try “cricket”, “popcorn”, or “money”.');
+    'GIPHY search is unavailable. Browse a category.' : 'No featured matches. Try “laugh”, “cat”, or “dance”.');
 };
 
 $('chat-form').onsubmit = async event => {

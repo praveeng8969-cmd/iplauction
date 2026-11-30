@@ -84,8 +84,10 @@
           <input id="giphy-query" type="search" placeholder="Search GIFs" maxlength="50" autocomplete="off">
           <button class="secondary" type="submit">Search</button>
         </form>
+        <div id="gif-categories" class="gif-categories" role="group" aria-label="GIF categories"></div>
         <div class="gif-meta"><span id="gif-status" role="status">Featured reactions</span><img src="./assets/giphy-attribution.png" alt="Powered by GIPHY" width="100"></div>
         <div id="gif-grid" class="gif-grid" aria-label="GIF results"></div>
+        <button class="secondary" id="gif-more" type="button" hidden>Show more GIFs</button>
       </section>
       <form class="chat-composer" id="chat-form" hidden><label for="chat-message" class="sr-only">Message</label><input id="chat-message" name="message" maxlength="500" placeholder="Message the room" autocomplete="off" required><button class="secondary" id="gifs-open" type="button" aria-label="GIFs" aria-expanded="false" aria-controls="gif-tray">GIF</button><button class="secondary" id="stickers-open" type="button" aria-label="Stickers" aria-expanded="false" aria-controls="sticker-tray">☺</button><button class="primary" type="submit">Send</button></form>
       <div class="upcoming" id="upcoming"></div>

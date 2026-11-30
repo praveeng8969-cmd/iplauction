@@ -1,27 +1,30 @@
 import { giphyIdPattern } from './stickers.js';
 
-const reactions = [
-  ['WEgXSM1SA28qVsjY9d','Virat Kohli celebrates','cricket ipl rcb win happy dance cheer'],
-  ['0Fph9Y8AzwP2D4uMZ2','Make it rain','cash money bid expensive auction wallet'],
-  ['SB06ahyhNWLIVdI9Oe','Rohit Sharma in shock','cricket ipl mi surprise shocked outbid wow'],
-  ['aDgHPjCUb37h27gwQT','Laughing with popcorn','funny laugh watching drama meme'],
-  ['vXZFHrcaq67yec8P1h','KL Rahul celebrates','cricket ipl happy win cheer'],
-  ['XAF2ytc6xeAsf90jID','Surprised at the party','what shock confused wow celebrate'],
-  ['fTajeyAusMPoJqpFOZ','Happy Virat Kohli','cricket ipl india team win celebration'],
-  ['xjJ58r26O9GoOMJUGV','King Kohli','cricket ipl india rcb virat'],
-  ['YZk6Nky9xCuTckynaF','Virat Kohli reaction','cricket ipl india rcb virat'],
-  ['qcMgzz3kFTEUDWNK4P','Watching with popcorn','meme drama watching reaction'],
-  ['UrsOTbx6xh20IXChwR','Popcorn reaction','drama suspense watching gaming playstation']
-];
+import { featuredCollections } from './gif-collections.js';
+
+export const gifCategories = Object.keys(featuredCollections);
+const featured = [];
+// Rotate through categories so the first page contains a mix of GIFs.
+const collectionSize = Math.max(...Object.values(featuredCollections).map(list => list.length));
+for (let i = 0; i < collectionSize; i++) {
+  for (const category of gifCategories) {
+    const entry = featuredCollections[category][i];
+    if (entry) featured.push([category,...entry]);
+  }
+}
+const normalize = text => text.toLowerCase().normalize('NFKD').replace(/[\u0300-\u036f]/g,'');
 
 export function gifMedia(id, rendition = 'giphy.gif') {
   return 'https://media.giphy.com/media/' + id + '/' + rendition;
 }
 
-export function featuredGifs(query = '', still = false) {
-  const words = (query.toLowerCase().match(/[\p{L}\p{N}]+/gu) ?? []);
-  return reactions.filter(([,title,tags]) => words.every(word => (title + ' ' + tags).toLowerCase().includes(word)))
-    .map(([id,title]) => ({id,title,preview:gifMedia(id,still ? '200w_s.gif' : '200w.webp')}));
+export function featuredGifs(query = '', still = false, category = '') {
+  const words = normalize(query).match(/[\p{L}\p{M}\p{N}]+/gu) ?? [];
+  return featured.filter(([group,,title,tags]) => {
+    if (category && category !== group) return false;
+    const searchable = normalize([group,title,tags].join(' '));
+    return words.every(word => searchable.includes(word));
+  }).map(([,id,title]) => ({id,title,preview:gifMedia(id,still ? '200w_s.gif' : '200w.webp')}));
 }
 
 export function giphySearchResults(items, still = false) {
