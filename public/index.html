@@ -21,6 +21,7 @@
         <summary class="secondary">More <span aria-hidden="true">⌄</span></summary>
         <div class="auction-menu-items">
           <button class="text-button" id="rooms-open">Home</button>
+          <button class="text-button" id="podium-replay" hidden>Replay podium</button>
           <button class="text-button" id="sound" aria-pressed="false">Sound off</button>
           <button class="text-button" id="restart" hidden>New auction</button>
           <button class="text-button" id="settings-open" hidden>Room settings</button>
@@ -109,7 +110,7 @@
   </div>
   <div id="stats-items"></div>
 </dialog>
-<dialog id="table-dialog"><div class="dialog-heading"><div id="table-title"></div><button class="icon-button close" aria-label="Close table details">×</button></div><div id="table-details"></div></dialog>
+<dialog id="table-dialog" aria-labelledby="table-name"><div class="dialog-heading"><div id="table-title"></div><button class="icon-button close" aria-label="Close table details">×</button></div><div id="table-details"></div></dialog>
 <dialog id="setup-dialog"><div class="dialog-heading"><div><div class="eyebrow">PRACTICE ROOM</div><h2>Choose your franchise</h2></div><button class="icon-button close" aria-label="Close team picker">×</button></div><p>Take a table and bid against nine computer-controlled teams.</p><div id="team-picker" class="team-picker"></div><button id="start" class="primary">Start auction</button></dialog>
 <dialog id="invite-dialog" aria-labelledby="invite-title">
   <div class="dialog-heading"><h2 id="invite-title">Invite friends</h2><button class="icon-button close" type="button" aria-label="Close invite">×</button></div>
@@ -130,9 +131,23 @@
 </dialog>
 <dialog id="finish-dialog" aria-labelledby="finish-title">
   <div class="dialog-heading"><h2 id="finish-title">Finish the auction?</h2><button class="icon-button close" aria-label="Cancel finishing">×</button></div>
-  <p>Any leading bid on the paused lot will be awarded. Then every enrolled team receives its final XI score.</p>
+  <p>Any leading bid on the paused lot will be awarded. Then every enrolled team can see the final standings and XI breakdowns. Teams with fewer than 11 players are eliminated.</p>
   <button class="primary" id="confirm-finish">Finish and show scores</button>
 </dialog>
+<dialog id="results-dialog" aria-labelledby="results-title">
+  <div class="dialog-heading"><h2 id="results-title">Auction results</h2><button class="icon-button close" aria-label="Close results">×</button></div>
+  <p class="results-method">IPL performance 60% · Playing XI composition 40%</p>
+  <p id="no-winner" class="result-reason" hidden>No team fielded an eligible playing XI.</p>
+  <div id="results-list" aria-label="Final standings"></div>
+  <div id="results-team" tabindex="-1"></div>
+</dialog>
+<dialog id="podium-dialog" aria-labelledby="podium-name">
+  <div class="podium-glow" aria-hidden="true"></div>
+  <div id="podium-confetti" aria-hidden="true"></div>
+  <button class="secondary" id="skip-podium" type="button" autofocus>Skip to results</button>
+  <div id="podium-card" aria-live="polite"></div>
+</dialog>
+<div id="auction-reaction" class="auction-reaction" aria-hidden="true" hidden></div>
 <div id="toast" role="status"></div>
 </body>
 </html>

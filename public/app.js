@@ -1,12 +1,14 @@
 import { teams, poolFor, lotCount, playerCategory, duration, lotDuration, lotBase, mysteryLot, playerAt, squadLimit, earnedBonus, format, makeRoom, balance, roster, nextBid, bid, advance, practiceBid } from './game.js';
 import { onlineRooms } from './rooms.js';
 import { giphyIdFromLink, giphyIdPattern, stickers, stickerLimit } from './stickers.js';
-import { bestXI, statSummary, playerRating, iplMarketPrice, auctionHighlights } from './scoring.js';
+import { finalStandings, statSummary, playerRating, iplMarketPrice, auctionHighlights } from './scoring.js';
 
 const $ = id => document.getElementById(id);
 const gavel = '<path d="m8 13 5-5m-7 2 6-6 3 3-6 6zm5 5 6-6 3 3-6 6zm4 0 6 6M3 21h9"/>';
 const icons = {
   gavel,
+  trophy: '<path d="M7 3h10v6a5 5 0 0 1-10 0V3ZM7 5H3v2a4 4 0 0 0 4 4m10-6h4v2a4 4 0 0 1-4 4m-5 3v5m-5 2h10l-1-2H8z"/>',
+  medal: '<path d="m4 3 4 8m0-8 4 7m8-7-4 8m0-8-4 7m6 7a6 6 0 1 1-12 0 6 6 0 0 1 12 0Z"/><path d="m12 14 .8 1.7 1.9.2-1.4 1.3.4 1.8-1.7-.9-1.7.9.4-1.8-1.4-1.3 1.9-.2z"/>',
   activity: '<path d="M3 12h4l2-5 4 10 2-5h6"/>'
 };
 function icon(name) {
@@ -50,6 +52,10 @@ let setOptionsPool;
 let pendingSticker = null;
 let bidInFlight = false;
 let panelOpen = false;
+let standings = [];
+let ceremonyTimer;
+let reactionTimer;
+let finalTeam;
 const shared = () => room.mode === 'online';
 
 function reset() {
@@ -59,6 +65,7 @@ function reset() {
   clearTimeout(saleTimeout);
   clearTimeout(strikeTimeout);
   $('sale-screen').hidden = true;
+  resetResults();
   myId = selected;
   room = makeRoom('PRACTICE','practice',myId,'You',Date.now());
   live = false;
@@ -185,34 +192,136 @@ function feedItem(entry) {
     (team ? crest(team) : icon('gavel')) + '</span><div><strong>' + copy[0] + '</strong><small>' + copy[1] + '</small></div></div>';
 }
 
-function scoreCard(result) {
-  const notes = result.valid ? 'Balanced XI · ' + result.overseas + ' overseas' : result.notes.join(' · ');
-  return '<div class="score-card"><div><strong>' + result.score.toFixed(1) + '<small> / 10</small></strong><span>' +
-    notes + '</span></div><small>' + result.rated + '/' + result.entries.length + ' with IPL data · 80% player ratings, 20% lineup balance</small></div>';
+function rosterRows(id) {
+  const signings = roster(room,id);
+  return signings.length ? signings.map(({lot,price}) => {
+    const player = playerAt(room,lot);
+    return '<div class="lineup-row"><div><strong>' + player[0] + '</strong><small>' + player[2]
+      + '</small></div><b>' + format(price) + '</b></div>';
+  }).join('') : '<p class="empty">No players signed yet.</p>';
 }
 
-function lineup(id) {
-  const result = bestXI(room,id);
-  const selected = new Set(result.entries.map(entry => entry.lot));
-  const bench = roster(room,id).filter(entry => !selected.has(entry.lot));
-  const row = (player,price) => '<div class="lineup-row"><div><strong>' + player[0] +
-    '</strong><small>' + player[2] + ' · ' + format(price) + '</small></div><b>' + ratingLabel(player) + '</b></div>';
-  return scoreCard(result) + '<p class="rating-note">Player ratings weigh IPL performance (85%) and IPL market value (15%).</p><h3 class="list-heading">Suggested XI</h3>' +
-    (result.entries.length ? result.entries.map(({player,price}) => row(player,price)).join('') : '<p class="empty">No players signed yet.</p>') +
-    (bench.length ? '<h3 class="list-heading">Bench</h3>' + bench.map(({lot,price}) => {
-      const player = playerAt(room,lot);
-      return row(player,price);
-    }).join('') : '');
+const placement = ['Champion','Runner-up','Third place'];
+const resultStatus = result => result.rank ? placement[result.rank-1] ?? 'Placed ' + result.rank :
+  result.entries.length < 11 ? 'Eliminated · ' + result.entries.length + '/11 players' : 'Ineligible XI';
+
+function renderResultTeam() {
+  const result = standings.find(entry => entry.id === finalTeam);
+  if (!result) return;
+  const team = teamById[result.id];
+  const starters = new Set(result.entries.map(entry => entry.lot));
+  const attack = new Set(result.attack.map(entry => entry.lot));
+  const bench = roster(room,result.id).filter(({lot}) => !starters.has(lot));
+  const row = ({player,lot,price,performance},index) => {
+    const duties = performance === undefined ? player[2] :
+      ['No. ' + (index+1),lot === result.keeper?.lot ? 'WK' : player[2],
+        attack.has(lot) ? 'Bowling option' : ''].filter(Boolean).join(' · ');
+    return '<div class="lineup-row"><div><strong>' + player[0] + '</strong><small>' + duties + '</small><small>'
+      + statSummary(player) + '</small></div><b>' + format(price) + (performance === undefined ? '' :
+        '<small>IPL form ' + performance.toFixed(1) + '/10' + (player[6] ? '' : ' · provisional') + '</small>') + '</b></div>';
+  };
+  const breakdown = result.compositionParts.map(([label,points,max]) =>
+    '<div><dt>' + label + '</dt><dd>' + points.toFixed(2) + ' / ' + max.toFixed(2) + '</dd></div>').join('');
+  $('results-team').innerHTML = '<div class="result-team-title" ' + color(team) + '>' + crest(team) +
+    '<div><h3>' + team[1] + '</h3><p>' + resultStatus(result) + ' · ' + roster(room,result.id).length +
+    ' signed · ' + result.overseas + ' overseas in selection</p></div></div>' +
+    (result.notes.length ? '<p class="result-reason">' + result.notes.join(' · ') + '</p>' : '') +
+    '<div class="result-metrics">' + stat('IPL performance',result.performance.toFixed(2) + ' / 6') +
+    stat('XI composition',result.composition.toFixed(2) + ' / 4') + stat('Total',result.score.toFixed(2) + ' / 10') + '</div>' +
+    '<dl class="composition-list">' + breakdown + '</dl><h3 class="list-heading">' +
+    (result.entries.length === 11 ? 'Selected playing XI' : 'Available players') + '</h3>' +
+    (result.entries.length ? result.entries.map(row).join('') : '<p class="empty">No players signed.</p>') +
+    (bench.length ? '<h3 class="list-heading">Bench</h3>' +
+      bench.map(entry => row({...entry,player:playerAt(room,entry.lot)})).join('') : '');
 }
 
-function finalRanking() {
-  const ids = shared() ? Object.keys(room.seats) : teams.map(([id]) => id);
-  const ranked = ids.map(id => ({id,...bestXI(room,id)}))
-    .sort((a,b) => Number(b.valid)-Number(a.valid) || b.score-a.score);
-  return '<h3 class="list-heading">Final team scores</h3>' + ranked.map(({id,score,valid},index) =>
-    '<div class="rank-team"><span>' + (index+1) + '</span>' + crest(teamById[id]) +
-    '<span><strong>' + teamById[id][1] + '</strong><small>' + (valid ? 'Balanced XI' : 'XI needs changes') +
-    '</small></span><b>' + score.toFixed(1) + '<small>/10</small></b></div>').join('');
+function openResults(id = standings[0]?.id) {
+  if (room.status !== 'finished' || !id) return;
+  finalTeam = id;
+  $('no-winner').hidden = standings.some(entry => entry.rank);
+  $('results-list').innerHTML = standings.map(result => {
+    const team = teamById[result.id];
+    return '<button class="rank-team" type="button" data-result-team="' + result.id + '" aria-pressed="' +
+      (result.id === finalTeam) + '"><span class="result-rank">' +
+      (result.rank === 1 ? icon('trophy') : result.rank ?? '—') + '</span>' + crest(team) +
+      '<span><strong>' + team[1] + '</strong><small>' + resultStatus(result) + '</small></span><b>' +
+      (result.rank ? result.score.toFixed(2) + '<small>/10</small>' : '—') + '</b></button>';
+  }).join('');
+  renderResultTeam();
+  const dialog = $('results-dialog');
+  if (!dialog.open) dialog.showModal();
+  dialog.scrollTop = 0;
+}
+
+function resetResults() {
+  clearTimeout(ceremonyTimer);
+  clearTimeout(reactionTimer);
+  standings = [];
+  $('auction-reaction').hidden = true;
+  for (const id of ['results-dialog','podium-dialog']) {
+    if ($(id).open) $(id).close();
+  }
+}
+
+function endPodium() {
+  clearTimeout(ceremonyTimer);
+  if ($('podium-dialog').open) $('podium-dialog').close();
+  openResults();
+}
+
+function playPodium() {
+  if ($('auction-shell').hidden || room.status !== 'finished') return;
+  const winners = standings.filter(entry => entry.rank && entry.rank <= 3).reverse();
+  if (!winners.length || reducedMotion.matches) return openResults();
+  const dialog = $('podium-dialog');
+  clearTimeout(ceremonyTimer);
+  if ($('results-dialog').open) $('results-dialog').close();
+  $('podium-confetti').innerHTML = Array.from({length:18},(_,i) =>
+    '<i style="--x:' + (i * 37 % 100) + '%;--delay:' + (i % 9) * 80 +
+    'ms;--drift:' + ((i % 5) - 2)*24 + 'px;--tilt:' + (i*101 % 360) + 'deg"></i>').join('');
+  function reveal() {
+    const result = winners.shift();
+    const team = teamById[result.id];
+    const card = $('podium-card');
+    dialog.dataset.place = result.rank;
+    dialog.style.setProperty('--podium-team',team[2]);
+    card.innerHTML = '<div class="podium-entry"><p>' + placement[result.rank-1] + '</p><div class="podium-award">' +
+      icon(result.rank === 1 ? 'trophy' : 'medal') + '</div><div class="podium-platform"></div>' +
+      crest(team) + '<h2 id="podium-name">' + team[1] + '</h2><b>' + result.score.toFixed(2) +
+      ' <small>/ 10</small></b></div>';
+    if (!dialog.open) dialog.showModal();
+    sound('result');
+    ceremonyTimer = setTimeout(winners.length ? reveal : endPodium,result.rank === 1 ? 3400 : 2500);
+  }
+  reveal();
+}
+
+function finishResults(delay = 0) {
+  standings = finalStandings(room);
+  tab = 'feed';
+  report = 'overview';
+  $('report-view').value = report;
+  setPanel(true);
+  if (!$('auction-shell').hidden) ceremonyTimer = setTimeout(playPodium,delay);
+}
+
+function reaction(emoji,copy) {
+  const badge = $('auction-reaction');
+  if ($('auction-shell').hidden) return;
+  clearTimeout(reactionTimer);
+  badge.innerHTML = '<span><b>' + emoji + '</b> ' + copy + '</span>';
+  badge.hidden = false;
+  reactionTimer = setTimeout(() => { badge.hidden = true; },2200);
+}
+
+function lotReaction(event) {
+  if (event?.kind === 'unsold') reaction('🦗','Even the crickets passed');
+  if (event?.kind === 'bonus') reaction('🧾','The accountant approves');
+  if (event?.kind === 'sold') {
+    if (roster(room,event.team).length === squadLimit(room)) reaction('🧳','Squad full. Suitcase closed');
+    else if (event.price === playerAt(room,event.lot)?.[3]) reaction('🛒','Straight to the bargain bin');
+    else if (event.price >= 1500) reaction('💸','Somebody call the accountant');
+  }
 }
 
 function upcomingSchedule() {
@@ -293,7 +402,7 @@ function renderReport(view = report) {
     (entry ? (entry.player?.[0] ?? 'Mystery player') + '</strong><span>' + teamById[entry.team][1] +
       ' · ' + format(entry.price) + (entry.live ? ' · Live' : '') + '</span>' : '—</strong>') + '</div>';
   return '<div class="awards">' + award('Highest bid',highest) + award('Best pick · value for price',best) + '</div>' +
-    (room.status === 'finished' ? finalRanking() : room.events.slice(0,12).map(feedItem).join(''));
+    (room.status === 'finished' ? '<p class="result-callout">Open Results to see every squad and its playing XI.</p>' : room.events.slice(0,12).map(feedItem).join(''));
 }
 
 function renderStats() {
@@ -433,7 +542,7 @@ function renderActivity() {
     renderChat();
   } else {
     renderedChat = null;
-    $('activity-body').innerHTML = tab === 'feed' ? renderReport() : lineup(myId);
+    $('activity-body').innerHTML = tab === 'feed' ? renderReport() : rosterRows(myId);
   }
   $('unread').hidden = !shared() || !(room.chatId > seenChat);
   if (chat) return;
@@ -468,23 +577,23 @@ function renderDock() {
   $('pass').textContent = passed ? 'Passed' : 'Pass';
   $('bid').disabled = (!turn && !finished) || (turn && (passed || (room.lead !== myId && amount > balance(room,myId)) || count >= limit));
   const stageLabel = {waiting:'Waiting for host',paused:'Paused',result:'Lot closed'};
-  $('bid').innerHTML = icon('gavel') + ' ' + (finished ? shared() ? 'Rooms' : 'New auction' : !turn ? stageLabel[room.status] :
+  $('podium-replay').hidden = !finished || !standings.some(entry => entry.rank);
+  $('bid').innerHTML = icon(finished ? 'trophy' : 'gavel') + ' ' + (finished ? 'Results' : !turn ? stageLabel[room.status] :
     room.lead === myId ? 'You lead · ' + format(room.price) : count >= limit ? 'Squad full' : amount > balance(room,myId) ? 'Purse too low' : 'Bid ' + format(amount));
 }
 
 function renderTableDialog() {
   const team = teamById[inspected];
-  $('table-title').innerHTML = crest(team) + '<div><div class="eyebrow">FRANCHISE TABLE</div><h2>' + team[1] + '</h2></div>';
+  $('table-title').innerHTML = crest(team) + '<div><h2 id="table-name">' + team[1] +
+    '</h2><p class="table-owner"></p></div>';
+  const owner = shared() ? room.seats[inspected] : inspected === myId ? 'You' : 'Computer';
+  $('table-title').querySelector('.table-owner').textContent = owner ? 'Managed by ' + owner : 'Unclaimed seat';
   $('table-title').style.setProperty('--team',team[2]);
   $('table-details').innerHTML = '<div class="dialog-summary"><strong>' + format(balance(room,inspected)) +
     ' remaining</strong><span>' + roster(room,inspected).length + ' / ' + squadLimit(room) + ' players</span></div>' +
     (shared() && earnedBonus(room,inspected) ? '<p>Variety bonus earned.</p>' : '') +
-    (inspected === myId ? lineup(myId) : '');
-  if (shared() && room.seats[inspected]) {
-    const owner = document.createElement('p');
-    owner.textContent = room.seats[inspected] + ' is seated here';
-    $('table-details').prepend(owner);
-  }
+    rosterRows(inspected) + (room.status === 'finished' && standings.some(entry => entry.id === inspected)
+      ? '<button id="table-results" class="secondary" type="button">View final XI and score</button>' : '');
 }
 
 function render() {
@@ -505,6 +614,25 @@ function notify(message) {
   toastTimer = setTimeout(() => $('toast').classList.remove('visible'),2500);
 }
 
+$('results-list').onclick = event => {
+  const button = event.target.closest('[data-result-team]');
+  if (!button) return;
+  finalTeam = button.dataset.resultTeam;
+  for (const item of $('results-list').children) item.setAttribute('aria-pressed',item === button);
+  renderResultTeam();
+  $('results-team').focus();
+};
+$('skip-podium').onclick = endPodium;
+$('podium-dialog').addEventListener('cancel',event => {
+  event.preventDefault();
+  endPodium();
+});
+$('podium-replay').onclick = playPodium;
+$('table-details').onclick = event => {
+  if (!event.target.closest('#table-results')) return;
+  $('table-dialog').close();
+  openResults(inspected);
+};
 $('stats-open').onclick = () => {
   renderStats();
   $('stats-items').scrollTop = 0;
@@ -605,7 +733,7 @@ $('sound').onclick = async () => {
 };
 
 $('bid').onclick = async () => {
-  if (room.status === 'finished') return shared() ? online.open() : openSetup();
+  if (room.status === 'finished') return openResults();
   if (bidInFlight) return;
   if (room.lead === myId) {
     if (shared()) online.refresh();
@@ -633,6 +761,7 @@ $('pass').onclick = () => {
   if (!shared()) startClock();
   passed = true;
   notify('Your table passed on ' + (playerAt(room)?.[0] ?? 'the mystery player') + '.');
+  reaction('🫖','Paddle down. Tea break');
   render();
 };
 reset();
@@ -650,28 +779,28 @@ const online = onlineRooms({
     }
     if (newRoom || snapshot.lot !== room.lot) passed = false;
     const latest = snapshot.events[0];
-    if (!newRoom && latest?.n !== room.events[0]?.n) {
+    const previousEvent = room.events[0]?.n;
+    if (!newRoom && latest && latest.n !== previousEvent) {
       if (latest.kind === 'bid') sound('bid');
       if (latest.kind === 'unsold') sound('result');
     }
     const finished = snapshot.status === 'finished' && room.status !== 'finished';
     const finalSale = !newRoom && finished && snapshot.results.length > room.results.length;
+    const outbid = !newRoom && room.lead === myId && snapshot.lead && snapshot.lead !== myId && snapshot.lot === room.lot && snapshot.status === 'bidding';
     if (newRoom) {
+      resetResults();
       saleKey = '';
       clearTimeout(saleTimeout);
       clearTimeout(strikeTimeout);
       $('sale-screen').hidden = true;
     }
     room = snapshot;
-    if (finished) {
-      tab = 'feed';
-      report = 'overview';
-      $('report-view').value = report;
-      setPanel(true);
-    }
     myId = team;
     live = true;
+    if (finished) finishResults(finalSale && !reducedMotion.matches ? 3950 : 0);
     render();
+    if (outbid) reaction('🙃','Someone found a bigger wallet');
+    if (!newRoom && !finished && latest?.n !== previousEvent) lotReaction(latest);
     if (finalSale) showSale(room.results.at(-1));
   },
   onPractice() {
@@ -778,13 +907,11 @@ setInterval(() => {
   if (!live || room.status === 'finished') return;
   const now = Date.now();
   if (advance(room,now)) {
-    if (room.status === 'result' && !room.lead) sound('result');
-    if (room.status === 'finished') {
-      tab = 'feed';
-      report = 'overview';
-      $('report-view').value = report;
-      setPanel(true);
+    if (room.status === 'result') {
+      if (!room.lead) sound('result');
+      lotReaction(room.events[0]);
     }
+    if (room.status === 'finished') finishResults();
     if (room.status === 'bidding') {
       passed = false;
       nextBot = now + 3800;
@@ -792,7 +919,9 @@ setInterval(() => {
     render();
   } else if (room.status === 'bidding' && now >= nextBot) {
     nextBot = now + 2200 + Math.random()*1800;
+    const wasLeading = room.lead === myId;
     if (practiceBid(room,now)) {
+      if (wasLeading && room.lead !== myId) reaction('🙃','Someone found a bigger wallet');
       sound('bid');
       render();
     }
