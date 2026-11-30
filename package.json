@@ -11,7 +11,6 @@
     "esbuild": "^0.28.2"
   },
   "dependencies": {
-    "@libsql/client": "^0.18.0",
-    "jose": "^6.2.18"
+    "@vercel/blob": "^2.9.0"
   }
 }

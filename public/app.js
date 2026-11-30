@@ -271,6 +271,11 @@ function renderTableDialog() {
     ' remaining</strong><span>' + roster(room,inspected).length + ' / ' + squadLimit(room) + ' players</span></div>' +
     (shared() && earnedBonus(room,inspected) ? '<p>Variety bonus earned.</p>' : '') +
     rosterList(inspected) + '<button type="button" class="secondary" id="sit">View from this table</button>';
+  if (shared() && room.seats[inspected]) {
+    const owner = document.createElement('p');
+    owner.textContent = room.seats[inspected] + ' is seated here';
+    $('table-details').prepend(owner);
+  }
 }
 
 function render() {

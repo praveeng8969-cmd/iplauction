@@ -1,26 +1,17 @@
-import { teams, players } from './game.js';
+import { teams } from './game.js';
 
 const $ = id => document.getElementById(id);
 const validCode = /^\d{6}$/;
 const seatsTotal = teams.length;
 const teamById = Object.fromEntries(teams.map(team => [team[0],team]));
-let googleScript;
-function googleIdentity() {
-  if (window.google?.accounts?.id) return Promise.resolve(window.google.accounts.id);
-  googleScript ??= new Promise((resolve,reject) => {
-    const script = document.createElement('script');
-    script.src = 'https://accounts.google.com/gsi/client';
-    script.onload = () => resolve(window.google.accounts.id);
-    script.onerror = () => {
-      googleScript = null;
-      script.remove();
-      reject(new Error('The Google sign-in button could not load.'));
-    };
-    document.head.append(script);
-  });
-  return googleScript;
+const storageKey = 'auctionRecentRooms';
+function recentRooms() {
+  try {
+    const saved = JSON.parse(localStorage.getItem(storageKey) ?? '[]');
+    return Array.isArray(saved) ? saved : [];
+  }
+  catch { return []; }
 }
-const phases = {waiting:'Lobby',bidding:'Bidding',result:'Lot closed',paused:'Paused',finished:'Complete'};
 
 async function request(path,data) {
   const response = await fetch(path,data === undefined ? {cache:'no-store'} : {
@@ -35,7 +26,7 @@ async function request(path,data) {
 }
 
 export function onlineRooms({onRoom,onPractice,notify,crest}) {
-  let account = null;
+  let ready = false;
   let active = null;
   let timer = null;
   let mode = 'create';
@@ -63,8 +54,9 @@ export function onlineRooms({onRoom,onPractice,notify,crest}) {
     if (!active) return;
     const {room,isHost} = active;
     $('room-code-view').textContent = room.code;
-    $('room-seats').textContent = Object.keys(room.seats).length + ' / ' + seatsTotal + ' tables seated' + (isHost ? ' · Host' : '');
+    $('room-seats').textContent = Object.keys(room.seats).length + ' / ' + seatsTotal + ' tables seated' + (isHost ? ' · Host' : '') + (room.status === 'waiting' && Object.keys(room.seats).length < 2 ? ' · 2 needed to start' : '');
     $('settings-open').hidden = !isHost || room.status !== 'waiting';
+    $('host-action').disabled = room.status === 'waiting' && Object.keys(room.seats).length < 2;
     $('host-action').hidden = !isHost || room.status === 'finished';
     const actions = {waiting:['Start auction','start'],bidding:['Pause','pause'],result:['Pause','pause'],paused:['Resume','resume']};
     const action = actions[room.status];
@@ -84,7 +76,7 @@ export function onlineRooms({onRoom,onPractice,notify,crest}) {
 
   function queuePoll(delay) {
     clearTimeout(timer);
-    if (active) timer = setTimeout(poll,delay ?? (document.hidden ? 8500 : 1400));
+    if (active) timer = setTimeout(poll,delay ?? (document.hidden ? 15000 : 2100));
   }
 
   async function poll() {
@@ -107,6 +99,11 @@ export function onlineRooms({onRoom,onPractice,notify,crest}) {
 
   function enter(snapshot) {
     apply(snapshot);
+    try {
+      const entry = {code:snapshot.room.code,team:snapshot.team};
+      localStorage.setItem(storageKey,JSON.stringify([entry,...recentRooms().filter(room => room.code !== entry.code)].slice(0,8)));
+      localStorage.setItem('auctionGuestName',snapshot.room.seats[snapshot.team]);
+    } catch {}
     replaceRoomUrl(snapshot.room.code);
     $('rooms-dialog').close();
     queuePoll();
@@ -121,13 +118,17 @@ export function onlineRooms({onRoom,onPractice,notify,crest}) {
     $('rooms-dialog').close();
   }
 
+  function updateEnter() {
+    $('room-enter').disabled = !ready || !chosen || !$('guest-name').value.trim() || busy;
+  }
+
   function renderPicker() {
     $('create-tab').setAttribute('aria-pressed',mode === 'create');
     $('join-tab').setAttribute('aria-pressed',mode === 'join');
     $('room-lookup').hidden = mode === 'create';
     $('room-team-area').hidden = mode === 'join' && !lookup;
     $('room-enter').textContent = mode === 'create' ? 'Create room' : 'Join room ' + (lookup?.code ?? '');
-    $('room-enter').disabled = !chosen || busy;
+    updateEnter();
     const occupied = mode === 'join' ? lookup?.taken ?? [] : [];
     $('room-team-picker').innerHTML = teams.map(team => {
       const taken = occupied.includes(team[0]);
@@ -144,18 +145,14 @@ export function onlineRooms({onRoom,onPractice,notify,crest}) {
     renderPicker();
   }
 
-  async function savedRooms() {
-    const {rooms} = await request('/api/rooms');
+  function savedRooms() {
+    const rooms = recentRooms().filter(room => validCode.test(room?.code) && Object.hasOwn(teamById,room?.team));
     $('room-history').hidden = !rooms.length;
     $('saved-rooms').replaceChildren(...rooms.map(room => {
       const button = document.createElement('button');
       button.className = 'saved-room';
       button.dataset.code = room.code;
-      const label = document.createElement('strong');
-      label.textContent = room.code + ' · ' + teamById[room.team][1];
-      const phase = document.createElement('span');
-      phase.textContent = room.status === 'bidding' ? 'Lot ' + (room.lot + 1) + '/' + players.length : phases[room.status];
-      button.append(label,phase);
+      button.textContent = room.code + ' · ' + teamById[room.team][1];
       return button;
     }));
   }
@@ -177,34 +174,20 @@ export function onlineRooms({onRoom,onPractice,notify,crest}) {
 
   async function open(code=null) {
     if (!$('rooms-dialog').open) $('rooms-dialog').showModal();
-    showStatus('Loading rooms…');
-    $('room-sign-in').hidden = true;
-    $('room-account').hidden = true;
+    ready = false;
+    setMode(code ? 'join' : 'create');
+    if (code) $('join-code').value = code;
+    if (!$('guest-name').value) {
+      try { $('guest-name').value = localStorage.getItem('auctionGuestName') ?? ''; }
+      catch {}
+    }
+    savedRooms();
+    showStatus('Connecting to rooms…');
     try {
-      const {user,googleReady,storageReady} = await request('/api/me');
-      account = user;
-      $('room-account').hidden = !account;
-      $('room-sign-in').hidden = Boolean(account);
-      if (!account) {
-        $('google-sign-in').replaceChildren();
-        if (!googleReady) {
-          showStatus(storageReady === false ? 'Online rooms are awaiting database and Google sign-in configuration.' : 'Google sign-in is awaiting site configuration.');
-          return;
-        }
-        const [google,{clientId,nonce}] = await Promise.all([googleIdentity(),request('/auth/google/start')]);
-        google.initialize({client_id:clientId,nonce,ux_mode:'popup',callback:async ({credential}) => {
-          try {
-            await request('/auth/google/finish',{credential});
-            await open(code);
-          } catch (error) { showStatus(error.message); }
-        }});
-        google.renderButton($('google-sign-in'),{theme:'outline',size:'large',text:'continue_with',shape:'rectangular'});
-        return showStatus();
-      }
-      $('account-name').textContent = account.name;
-      setMode(code ? 'join' : 'create');
-      if (code) $('join-code').value = code;
-      await savedRooms();
+      await request('/api/me');
+      ready = true;
+      updateEnter();
+      showStatus();
       if (code) await findRoom(code);
     } catch (error) { showStatus(error.message); }
   }
@@ -238,31 +221,26 @@ export function onlineRooms({onRoom,onPractice,notify,crest}) {
     if (!button || button.disabled) return;
     chosen = button.dataset.team;
     for (const option of $('room-team-picker').children) option.setAttribute('aria-pressed',option.dataset.team === chosen);
-    $('room-enter').disabled = busy;
+    updateEnter();
   };
+  $('guest-name').oninput = updateEnter;
   $('room-enter').onclick = async () => {
-    if (!chosen || busy) return;
+    const name = $('guest-name').value.trim();
+    if (!ready || !name || !chosen || busy) return;
     busy = true;
     $('room-enter').disabled = true;
     showStatus();
     try {
       const path = mode === 'join' ? '/api/rooms/' + lookup.code + '/join' : '/api/rooms';
-      enter(await request(path,{team:chosen}));
+      enter(await request(path,{team:chosen,name}));
     } catch (error) { showStatus(error.message); }
-    finally { busy = false; $('room-enter').disabled = !chosen; }
+    finally { busy = false; updateEnter(); }
   };
   $('saved-rooms').onclick = async event => {
     const button = event.target.closest('[data-code]');
     if (!button) return;
     try { enter(await request('/api/rooms/' + button.dataset.code)); }
     catch (error) { showStatus(error.message); }
-  };
-  $('account-logout').onclick = async () => {
-    try {
-      await request('/auth/logout',{});
-      if (active) goPractice();
-      await open();
-    } catch (error) { showStatus(error.message); }
   };
   $('back-practice').onclick = goPractice;
   $('host-action').onclick = event => command(event.currentTarget.dataset.command);

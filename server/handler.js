@@ -1,5 +1,5 @@
-import { beginGoogle, finishGoogle, googleReady, getSession, endSession } from './auth.js';
-import { json, createRoom, listRooms, handleRoom } from './rooms.js';
+import { guest } from './auth.js';
+import { json, createRoom, handleRoom } from './rooms.js';
 
 async function getBody(request) {
   if (!request.headers.get('Content-Type')?.startsWith('application/json')) return null;
@@ -30,33 +30,30 @@ async function route(request,env,serveStatic) {
   const url = new URL(request.url);
   const path = url.pathname;
   const method = request.method;
-  if (!path.startsWith('/api/') && !path.startsWith('/auth/')) {
+  if (!path.startsWith('/api/')) {
     return method === 'GET' ? serveStatic(url) : json({error:'Method not allowed.'},405);
   }
-  if (method === 'GET' && path === '/api/me' && !env.DB) {
-    return json({user:null,googleReady:false,storageReady:false});
-  }
-  if (!env.DB) return json({error:'The room database is unavailable.'},503);
+  if (!env.store || !env.sessionKey) return json({error:'The room service is unavailable.'},503);
   if (method === 'POST' && request.headers.get('Origin') !== url.origin) return json({error:'Invalid request origin.'},403);
-  if (method === 'GET' && path === '/auth/google/start') return beginGoogle(request,env);
-  if (method === 'POST' && path === '/auth/google/finish') return finishGoogle(request,env,await getBody(request));
-  if (method === 'POST' && path === '/auth/logout') return endSession(request,env);
+  const user = await guest(request,env.sessionKey);
+  const response = await roomRequest(request,env.store,path,method,user);
+  if (user.cookie) response.headers.append('Set-Cookie',user.cookie);
+  return response;
+}
 
-  const user = await getSession(request,env);
-  if (method === 'GET' && path === '/api/me') return json({user:user ? {name:user.name} : null, googleReady:googleReady(env)});
-  if (!user) return json({error:'Sign in with Google to enter shared rooms.'},401);
-  if (method === 'GET' && path === '/api/rooms') return listRooms(env.DB,user);
+async function roomRequest(request,store,path,method,user) {
+  if (method === 'GET' && path === '/api/me') return json({ready:true});
   if (method === 'POST' && path === '/api/rooms') {
     const data = await getBody(request);
-    return data ? createRoom(env.DB,user,data) : json({error:'Invalid request.'},400);
+    return data ? createRoom(store,user,data) : json({error:'Invalid request.'},400);
   }
   const match = path.match(/^\/api\/rooms\/(\d{6})(?:\/(\w+))?$/);
   if (!match) return json({error:'Page not found.'},404);
   const [,code,command='state'] = match;
-  if (method === 'GET' && ['state','lookup'].includes(command)) return handleRoom(env.DB,user,code,command,{});
+  if (method === 'GET' && ['state','lookup'].includes(command)) return handleRoom(store,user,code,command,{});
   if (method === 'POST' && ['join','settings','start','bid','chat','pause','resume'].includes(command)) {
     const data = await getBody(request);
-    return data ? handleRoom(env.DB,user,code,command,data) : json({error:'Invalid request.'},400);
+    return data ? handleRoom(store,user,code,command,data) : json({error:'Invalid request.'},400);
   }
   return json({error:'Method not allowed.'},405);
 }

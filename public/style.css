@@ -194,10 +194,8 @@ dialog p { font-size: 14px; color: var(--muted); line-height: 1.45; }
 .chat-composer .primary { padding: 7px 9px; min-height: 39px; }
 input:not([type=checkbox]), select { font: inherit; color: var(--ink); background: #0d1624; border: 1px solid #43546c; border-radius: 7px; padding: 8px; }
 input:focus-visible, select:focus-visible, a:focus-visible { outline: 2px solid var(--gold); outline-offset: 2px; }
-.google-sign-in:not(:empty) { margin-top: 16px; }
 .room-status { color: #ffbfaa; font-size: 14px; line-height: 1.4; }
 .room-status:not(:empty) { margin: 0 0 12px; }
-.account-row { display: flex; align-items: center; justify-content: space-between; gap: 10px; padding: 3px 0 10px; font-size: 14px; }
 .text-button { padding: 6px 0; background: none; border: 0; color: var(--gold); font-size: 14px; }
 .text-button:hover { text-decoration: underline; }
 .room-tabs { margin: 0 0 12px; }
@@ -222,4 +220,41 @@ input:focus-visible, select:focus-visible, a:focus-visible { outline: 2px solid 
   .room-open { min-height: 35px; padding: 4px 8px; font-size: 12px; }
   .top-actions .practice { display: none; }
   .settings-row { grid-template-columns: 1fr 1fr; }
+}
+
+.room-rules { margin: 0 0 12px; }
+.guest-name { display: grid; gap: 5px; margin-bottom: 12px; font-size: 14px; font-weight: 700; }
+.guest-name input { width: 100%; }
+#host-action:disabled { cursor: default; }
+@media (min-width: 761px) and (max-height: 850px) {
+  .top-inner { height: 58px; }
+  .intro { padding: 18px 0 14px; }
+  .intro h1 { font-size: clamp(34px, 5.6vh, 52px); }
+  .hall { min-height: clamp(365px, 56vh, 490px); }
+  .stage { top: 12%; }
+  .stage-board h2 { font-size: clamp(24px, 4.5vh, 38px); }
+}
+@media (max-width: 760px) {
+  .dock { position: sticky; bottom: 0; z-index: 2; background: #152030; box-shadow: 0 -8px 24px #070b1180; padding-bottom: max(10px, env(safe-area-inset-bottom)); }
+  .dock-actions button, .room-bar button, .room-open, .topbar .icon-button { min-height: 44px; }
+  .chat-composer input, .guest-name input, .room-lookup input, .settings-row select { font-size: 16px; }
+  .activity { min-height: 245px; }
+  .tabs button { min-height: 40px; }
+  .team-option { min-height: 46px; }
+}
+@media (max-width: 480px) {
+  .container { width: calc(100% - 18px); }
+  .intro h1 { font-size: clamp(33px, 9vw, 42px); }
+  .hall { min-height: clamp(350px, 51svh, 425px); }
+  .stage { width: 84%; }
+  .auctioneer { max-width: min(100%, 310px); font-size: 11px; }
+  .tables { inset: 58% 4% 8%; }
+  .room-bar-options { flex: 1 0 100%; justify-content: space-between; }
+  .my-table { min-width: 0; }
+  .my-table strong { overflow-wrap: anywhere; }
+  .my-stats { gap: 4px; }
+}
+@media (max-width: 350px) {
+  .wordmark .logo { display: none; }
+  .dock-actions button { padding-inline: 6px; }
 }

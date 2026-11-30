@@ -53,21 +53,18 @@
 <dialog id="rooms-dialog" aria-labelledby="rooms-title">
   <div class="dialog-heading"><div><div class="eyebrow">MULTIPLAYER</div><h2 id="rooms-title">Auction rooms</h2></div><button class="icon-button close" aria-label="Close auction rooms">×</button></div>
   <div class="room-status" id="room-status" role="status"></div>
-  <div id="room-sign-in" hidden>
-    <p>Sign in with Google to host rooms, join your friends, and resume saved auctions.</p>
-    <div id="google-sign-in" class="google-sign-in"></div>
-  </div>
-  <div id="room-account" hidden>
-    <div class="account-row"><span id="account-name"></span><button id="account-logout" class="text-button">Sign out</button></div>
+  <p class="room-rules">2–10 players · One franchise per person</p>
+  <div id="room-guest">
     <div class="tabs room-tabs"><button id="create-tab" aria-pressed="true">Create room</button><button id="join-tab" aria-pressed="false">Join room</button></div>
     <form id="room-lookup" class="room-lookup" hidden>
       <label for="join-code">Six-digit room code</label><div><input id="join-code" type="text" inputmode="numeric" maxlength="6" pattern="[0-9]{6}" placeholder="123456" autocomplete="off" required><button type="submit" class="secondary">Find room</button></div>
     </form>
     <div id="room-team-area">
+      <label class="guest-name" for="guest-name">Your name<input id="guest-name" maxlength="30" autocomplete="nickname" placeholder="Enter your name" required></label>
       <h3>Choose your franchise</h3><div id="room-team-picker" class="team-picker"></div>
       <button id="room-enter" class="primary"></button>
     </div>
-    <section id="room-history" hidden><h3>Saved rooms</h3><div id="saved-rooms"></div></section>
+    <section id="room-history" hidden><h3>Recent rooms on this device</h3><div id="saved-rooms"></div></section>
     <button id="back-practice" class="text-button" hidden>Return to practice</button>
   </div>
 </dialog>

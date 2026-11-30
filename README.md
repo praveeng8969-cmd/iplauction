@@ -1,13 +1,11 @@
 # The Auction Floor
 
-A cricket auction game with IPL franchise tables, solo practice, shared rooms, chat, and host controls.
+A cricket auction game with IPL franchise tables, solo practice, private multiplayer rooms, and live chat. Guests enter a name and claim an available team. Each room seats 2–10 people, with two required to start.
 
 ## Run locally
 
-Use Node.js 24+, run `npm ci`, then `npm run build` and `npm run dev`. Run `npm test` to check room and authentication logic with local test data.
+Use Node.js 24+, run `npm ci`, then `npm run build` and `npm run dev`. Run `npm test` after building to check the room and guest flows. A local SQLite database stores room state. Set `GUEST_SESSION_KEY` in your shell if you want guest sessions to survive restarts of the local server.
 
-## Online rooms on Vercel
+## Deploy on Vercel
 
-Set `GOOGLE_CLIENT_ID` to a Google OAuth Web client ID and add the exact deployment origin under Authorized JavaScript origins in Google Auth Platform. Set `TURSO_DATABASE_URL` and `TURSO_AUTH_TOKEN` to a Turso/libSQL database and its server-side token. The server initializes the initial schema on its first database-backed request. Solo practice is available without these settings.
-
-The Vercel deployment and the original Sites instance use separate databases.
+Use the project’s native Vercel Functions deployment and connect a private Vercel Blob store. The storage integration supplies `BLOB_READ_WRITE_TOKEN`. Optionally set a separate stable `GUEST_SESSION_KEY` to keep guest cookies valid when the storage token rotates. Room records are private and version-checked on update.

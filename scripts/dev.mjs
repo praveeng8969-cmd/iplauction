@@ -3,7 +3,7 @@ import { Readable } from 'node:stream';
 import { localDatabase } from './database.mjs';
 import worker from '../dist/server/index.js';
 
-const env = {...process.env,DB:localDatabase('.auction-preview.sqlite')};
+const env = {GUEST_SESSION_KEY:process.env.GUEST_SESSION_KEY ?? crypto.randomUUID(),DB:localDatabase('.auction-preview.sqlite')};
 const server = createServer(async (req,res) => {
   try {
     const init = {method:req.method,headers:req.headers};
