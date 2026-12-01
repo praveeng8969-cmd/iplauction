@@ -314,6 +314,58 @@ assert.equal(status.status,'finished');
 assert.deepEqual(status.confirmed,['CHE','MUM']);
 assert.equal((await action('kick',tradeHost,{team:'MUM'})).status,409);
 
+const fastHost = await guest();
+const fastGuest = await guest();
+const fastOther = await guest();
+const {room:fastLobby} = await (await call('/api/rooms',{cookie:fastHost,data:{
+  team:'CHE',name:'Fast host',settings:{seconds:10,purse:8000,mystery:false,bonus:false}
+}})).json();
+const fastPath = '/api/rooms/'+fastLobby.code;
+const fastAction = (command,cookie,data={}) => call(fastPath+'/'+command,{cookie,data});
+assert.equal((await fastAction('join',fastGuest,{team:'MUM',name:'Fast guest'})).status,200);
+assert.equal((await fastAction('join',fastOther,{team:'KOL',name:'Fast other'})).status,200);
+assert.equal((await fastAction('finish',fastHost)).status,409);
+assert.equal((await fastAction('start',fastHost)).status,200);
+const fastSource = await env.DB.prepare('SELECT state FROM rooms WHERE code = ?').bind(fastLobby.code).first();
+const activeAuction = JSON.parse(fastSource.state);
+Object.assign(activeAuction,{lot:12,deadline:Date.now()+10000,results:[
+  {lot:0,team:'CHE',price:1000},{lot:1,team:'MUM',price:1200},{lot:2,team:'CHE',price:6775}
+]});
+const saveFast = state => env.DB.prepare('UPDATE rooms SET state = ? WHERE code = ?').bind(JSON.stringify(state),fastLobby.code).run();
+await saveFast(activeAuction);
+assert.equal((await fastAction('finish',fastGuest)).status,403);
+let activeState = (await (await call(fastPath,{cookie:fastHost})).json()).room;
+const activeOffer = (await (await fastAction('trade',fastHost,{team:'MUM',give:0,take:1})).json()).room.trades[0];
+assert.equal(activeOffer.cash,200);
+const priceOnStage = nextBid(activeState);
+assert.equal((await fastAction('bid',fastHost,{lot:12,amount:priceOnStage})).status,200);
+assert.equal((await fastAction('tradeReply',fastGuest,{id:activeOffer.id,reply:'accept'})).status,409);
+activeState = (await (await call(fastPath,{cookie:fastOther})).json()).room;
+assert.equal((await fastAction('bid',fastOther,{lot:12,amount:nextBid(activeState)})).status,200);
+activeState = (await (await fastAction('tradeReply',fastGuest,{id:activeOffer.id,reply:'accept'})).json()).room;
+assert.equal(activeState.status,'bidding');
+assert.ok(roster(activeState,'CHE').some(entry => entry.lot === 1));
+activeState = (await (await fastAction('kick',fastHost,{team:'KOL'})).json()).room;
+assert.equal(activeState.lead,null);
+assert.equal((await call(fastPath,{cookie:fastOther})).status,403);
+assert.equal((await fastAction('bid',fastGuest,{lot:12,amount:nextBid(activeState)})).status,200);
+assert.equal((await fastAction('pause',fastHost)).status,200);
+activeState = (await (await fastAction('finish',fastHost)).json()).room;
+assert.equal(activeState.status,'result');
+assert.equal(activeState.finishRequested,true);
+assert.equal(activeState.results.at(-1).team,'MUM');
+assert.deepEqual(activeState.upcoming,[]);
+assert.equal((await fastAction('pause',fastHost)).status,409);
+const fastResult = JSON.parse((await env.DB.prepare('SELECT state FROM rooms WHERE code = ?').bind(fastLobby.code).first()).state);
+fastResult.nextAt = Date.now()-1;
+await saveFast(fastResult);
+activeState = (await (await call(fastPath,{cookie:fastHost})).json()).room;
+assert.equal(activeState.status,'review');
+assert.equal(activeState.lot,12);
+assert.equal(activeState.reauctionStart,undefined);
+assert.equal((await (await fastAction('confirmFinish',fastHost,{version:0})).json()).room.status,'review');
+assert.equal((await (await fastAction('confirmFinish',fastGuest,{version:0})).json()).room.status,'finished');
+
 const player = name => players.find(entry => entry[0] === name);
 const kohli = player('Virat Kohli');
 const bumrah = player('Jasprit Bumrah');

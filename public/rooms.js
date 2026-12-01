@@ -1,4 +1,4 @@
-import { teams, orderedPool } from './game.js';
+import { teams, orderedPool, canRequestFinish } from './game.js';
 
 const $ = id => document.getElementById(id);
 const validCode = /^\d{6}$/;
@@ -61,7 +61,10 @@ export function onlineRooms({onRoom,onPractice,notify,crest}) {
   function renderBar() {
     $('room-bar').hidden = !active;
     $('resume-room').hidden = !active;
-    if (!active) return;
+    if (!active) {
+      $('home-trades').textContent = 'Trade players';
+      return;
+    }
     const {room,isHost} = active;
     $('room-code-view').textContent = $('invite-code').textContent = room.code;
     const text = 'Join my IPL auction. Room code: ' + room.code + '\n' + inviteUrl(room.code);
@@ -71,12 +74,15 @@ export function onlineRooms({onRoom,onPractice,notify,crest}) {
       (room.status === 'waiting' && seated < 2 ? ' · 2 to start' : '');
     $('settings-open').hidden = !isHost || room.status !== 'waiting';
     $('host-action').disabled = room.status === 'waiting' && Object.keys(room.seats).length < 2;
-    $('finish-auction').hidden = room.status !== 'review';
-    const confirmed = room.confirmed?.includes(active.team);
-    $('finish-auction').textContent = confirmed ? 'Confirmed' : 'Confirm finish';
+    const finish = $('finish-auction');
+    const showHostFinish = isHost && (canRequestFinish(room) || room.finishRequested);
+    finish.hidden = room.status !== 'review' && !showHostFinish;
+    finish.disabled = Boolean(room.finishRequested);
+    finish.textContent = room.status === 'review' ? (room.confirmed?.includes(active.team) ? 'Confirmed' : 'Confirm finish')
+      : room.finishRequested ? 'Finishing…' : 'Finish game';
     const actions = {waiting:['Start auction','start'],bidding:['Pause','pause'],result:['Pause','pause'],paused:['Resume','resume']};
     const action = actions[room.status];
-    $('host-action').hidden = !isHost || !action;
+    $('host-action').hidden = !isHost || !action || Boolean(room.finishRequested);
     if (action) {
       $('host-action').textContent = action[0];
       $('host-action').dataset.command = action[1];
@@ -124,6 +130,8 @@ export function onlineRooms({onRoom,onPractice,notify,crest}) {
       if (active?.room.code === code) {
         if (error.status === 403 || error.status === 404) {
           active = null;
+          clearTimeout(timer);
+          replaceRoomUrl(null);
           document.querySelectorAll('dialog[open]').forEach(dialog => dialog.close());
           try {
             localStorage.setItem(storageKey,JSON.stringify(recentRooms().filter(room => room.code !== code)));
@@ -353,5 +361,5 @@ export function onlineRooms({onRoom,onPractice,notify,crest}) {
   document.addEventListener('visibilitychange',() => { if (!document.hidden && active) queuePoll(0); });
 
   open(invite);
-  return {command,open,refresh:() => queuePoll(0)};
+  return {command,open,hasActiveRoom:() => !!active,refresh:() => queuePoll(0)};
 }

@@ -145,6 +145,39 @@ export function bid(room, team, amount, now) {
   addEvent(room,{kind:'bid', team, price:amount, lot:room.lot});
 }
 
+export const canRequestFinish = room => !room.finishRequested && ['bidding','result','paused'].includes(room.status);
+export const canTrade = room => ['bidding','result','paused','review'].includes(room.status);
+export const hasOpenBid = room => Boolean(room.lead) &&
+  (room.status === 'bidding' || (room.status === 'paused' && room.pause?.phase === 'bidding'));
+
+function startReview(room) {
+  room.status = 'review';
+  room.lead = null;
+  room.deadline = null;
+  room.nextAt = null;
+  room.confirmed = [];
+  delete room.finishRequested;
+  addEvent(room,{kind:'review'});
+}
+
+export function requestFinish(room, now) {
+  const {status,pause} = room;
+  const settleBid = hasOpenBid(room);
+  delete room.pause;
+  if (settleBid) {
+    room.finishRequested = true;
+    room.status = 'bidding';
+    room.deadline = now;
+    advance(room,now);
+  } else if (status === 'result' || pause?.phase === 'result') {
+    room.finishRequested = true;
+    room.status = 'result';
+    room.nextAt = status === 'result' ? room.nextAt : now + Math.max(0,pause.remaining);
+  } else {
+    startReview(room);
+  }
+}
+
 export function advance(room, now) {
   if (room.status === 'bidding' && now >= room.deadline) {
     room.status = 'result';
@@ -163,6 +196,10 @@ export function advance(room, now) {
     return true;
   }
   if (room.status === 'result' && now >= room.nextAt) {
+    if (room.finishRequested) {
+      startReview(room);
+      return true;
+    }
     const activeTeams = room.mode === 'online' ? Object.keys(room.seats) : teams.map(([team]) => team);
     const full = activeTeams.every(team => roster(room,team).length >= maxSquad);
     if (!full && room.lot < lotCount(room) - 1) {
@@ -171,11 +208,7 @@ export function advance(room, now) {
     } else if (!full && startReauction(room,now)) {
       return true;
     } else if (room.mode === 'online') {
-      room.status = 'review';
-      room.lead = null;
-      room.nextAt = null;
-      room.confirmed = [];
-      addEvent(room,{kind:'review'});
+      startReview(room);
     } else {
       finishAuction(room);
     }

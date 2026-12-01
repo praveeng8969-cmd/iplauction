@@ -1,5 +1,5 @@
 import { giphyIdPattern, stickers } from '../public/stickers.js';
-import { duration, teams, poolFor, lotCount, orderedPool, playerAt, lotBase, mysteryLot, makeRoom, restoreSetOrder, startLot, addEvent, bid, advance, balance, roster, tradeLimit, finishAuction } from '../public/game.js';
+import { duration, teams, poolFor, lotCount, orderedPool, playerAt, lotBase, mysteryLot, makeRoom, restoreSetOrder, startLot, addEvent, bid, advance, balance, roster, squadLimit, tradeLimit, finishAuction, requestFinish, canRequestFinish, canTrade, hasOpenBid } from '../public/game.js';
 
 export const roomCode = /^\d{6}$/;
 export const defaults = {seconds:duration / 1000,purse:12000,mystery:false,bonus:true};
@@ -14,7 +14,7 @@ function snapshot(room,user) {
   if (room.status === 'waiting') restoreSetOrder(room);
   const {owner,members,order,kicked,lotBids,trades,...shared} = room;
   const team = getTeam(room,user);
-  const activeLots = !['finished','review'].includes(room.status);
+  const activeLots = !room.finishRequested && !['finished','review'].includes(room.status);
   const upcomingStart = room.status === 'waiting' ? 0 : room.lot+1;
   const upcoming = [];
   if (room.order && activeLots) {
@@ -92,10 +92,10 @@ function kickManager(room,team) {
   delete room.seats[team];
   room.trades = (room.trades ?? []).filter(offer => offer.from !== team && offer.to !== team);
   if (room.status === 'review') resetConfirmations(room);
-  const openLot = room.status === 'bidding' || (room.status === 'paused' && room.pause?.phase === 'bidding');
-  if (openLot && room.lead === team) {
+  if (hasOpenBid(room) && room.lead === team) {
     const bids = room.lotBids ?? room.events.filter(event => event.kind === 'bid' && event.lot === room.lot).reverse();
-    const previous = bids.findLast(bid => Object.hasOwn(room.members,bid.team));
+    const previous = bids.findLast(({team:bidder,price}) => Object.hasOwn(room.members,bidder) &&
+      roster(room,bidder).length < squadLimit(room) && balance(room,bidder) >= price);
     room.lead = previous?.team ?? null;
     room.price = previous?.price ?? 0;
     room.raised = previous ? [previous.team] : [];
@@ -105,7 +105,7 @@ function kickManager(room,team) {
 }
 
 function tradeChange(room,team,command,data) {
-  if (room.status !== 'review') return error('Trades open after the bidding rounds.',409);
+  if (!canTrade(room)) return error('Trades are available from the start of bidding until results unlock.',409);
   const offers = room.trades ?? [];
   if (command === 'tradeReply' && ['decline','cancel'].includes(data.reply)) {
     const offer = offers.find(item => item.id === data.id);
@@ -135,8 +135,9 @@ function tradeChange(room,team,command,data) {
     tradeOwners:{...room.tradeOwners,[give]:to,[take]:from},
     tradeCash:{...room.tradeCash,[from]:(room.tradeCash?.[from] ?? 0)-cash,[to]:(room.tradeCash?.[to] ?? 0)+cash}
   };
-  if (balance(next,from) < 0 || balance(next,to) < 0) {
-    return error('A franchise would exceed its purse after the swap and any variety bonus change.',409);
+  const canAfford = id => balance(next,id) >= (hasOpenBid(room) && room.lead === id ? room.price : 0);
+  if (!canAfford(from) || !canAfford(to)) {
+    return error('A franchise has insufficient purse for this trade after active bids and any variety bonus change.',409);
   }
   if (proposed) {
     if (offers.some(item => item.from === from)) return error('Cancel your open offer before making another.',409);
@@ -146,7 +147,7 @@ function tradeChange(room,team,command,data) {
 
   Object.assign(room,{tradeOwners:next.tradeOwners,tradeCash:next.tradeCash,
     tradeCounts:{...counts,[from]:(counts[from] ?? 0)+1,[to]:(counts[to] ?? 0)+1}});
-  resetConfirmations(room);
+  if (room.status === 'review') resetConfirmations(room);
   room.trades = offers.filter(item => ![give,take].includes(item.give) && ![give,take].includes(item.take) &&
     (room.tradeCounts[item.from] ?? 0) < tradeLimit && (room.tradeCounts[item.to] ?? 0) < tradeLimit);
   addEvent(room,{kind:'trade',team:from,with:to,lot:take,otherLot:give,price:cash});
@@ -198,9 +199,14 @@ function makeChange(room,user,command,data,now) {
     const problem = bid(room,team,data.amount,now);
     return problem ? error(problem,409) : true;
   }
-  if (!['settings','start','pause','resume','kick'].includes(command)) return error('Unknown room action.',404);
+  if (!['settings','start','pause','resume','kick','finish'].includes(command)) return error('Unknown room action.',404);
   if (user.subject !== room.owner) return error('Only the room host can do that.',403);
   if (command === 'kick') return kickManager(room,data.team);
+  if (command === 'finish') {
+    if (!canRequestFinish(room)) return error('This auction cannot close bidding right now.',409);
+    requestFinish(room,now);
+    return true;
+  }
   if (command === 'settings') {
     if (room.status !== 'waiting') return error('Settings are locked after the auction starts.',409);
     const settings = settingsFrom(data);
@@ -223,7 +229,7 @@ function makeChange(room,user,command,data,now) {
     return true;
   }
   if (command === 'pause') {
-    if (!['bidding','result'].includes(room.status) || room.pause) return error('The auction cannot be paused right now.',409);
+    if (!['bidding','result'].includes(room.status) || room.pause || room.finishRequested) return error('The auction cannot be paused right now.',409);
     room.pause = {remaining:(room.deadline ?? room.nextAt) - now, phase:room.status};
     room.status = 'paused';
     room.deadline = null;

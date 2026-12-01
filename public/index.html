@@ -17,12 +17,13 @@
     <div class="wordmark"><span class="logo" aria-hidden="true"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"><path d="m14 7 3 3M8 13l3 3m-2-2 5-5m-7 2 6-6 3 3-6 6zm6 6 6-6-3-3-6 6zm-1-3 7 7M3 21h9"/></svg></span><span>The Auction Floor</span></div>
     <section id="room-bar" class="room-bar" aria-label="Online room controls" hidden>
       <div class="room-bar-info"><strong id="room-code-view" aria-label="Room code"></strong><span id="room-seats"></span></div>
-      <div class="room-bar-options"><button id="share-room" class="secondary" aria-haspopup="dialog">Invite</button><button class="primary" id="host-action" hidden></button><button class="secondary" id="finish-auction" hidden>Confirm finish</button></div>
+      <div class="room-bar-options"><button id="share-room" class="secondary" aria-haspopup="dialog">Invite</button><button class="primary" id="host-action" hidden></button><button class="secondary" id="finish-auction" aria-haspopup="dialog" hidden>Finish game</button><button class="secondary" id="managers-open" aria-haspopup="dialog" hidden>Manage</button></div>
     </section>
     <nav class="top-actions" aria-label="Auction navigation">
       <button id="panel-toggle" type="button" class="secondary" aria-pressed="false" hidden>Players</button>
       <button id="chat-open" type="button" class="secondary" aria-pressed="false" hidden><span id="chat-label">Chat</span><span id="chat-open-unread" class="unread-dot" aria-label="Unread messages" hidden></span></button>
       <button id="stats-open" class="secondary" type="button" hidden aria-label="Auction stats" aria-haspopup="dialog"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 4v16h16M8 16v-4m5 4V7m5 9v-6"/></svg><span>Stats</span></button>
+      <button class="secondary" id="trades-open" aria-haspopup="dialog" hidden>Trade</button>
       <details class="auction-menu" id="auction-menu" hidden>
         <summary class="secondary">More <span aria-hidden="true">⌄</span></summary>
         <div class="auction-menu-items">
@@ -30,8 +31,6 @@
           <button class="text-button" id="podium-replay" hidden>Replay podium</button>
           <button class="text-button" id="sound" aria-pressed="false">Sound off</button>
           <button class="text-button" id="restart" hidden>New auction</button>
-          <button class="text-button" id="trades-open" aria-haspopup="dialog" hidden>Trade players</button>
-          <button class="text-button" id="managers-open" aria-haspopup="dialog" hidden>Manage players</button>
           <button class="text-button" id="settings-open" hidden>Room settings</button>
         </div>
       </details>
@@ -61,7 +60,7 @@
       <button id="room-enter" class="primary"></button>
     </div>
     <section id="room-history" hidden><h3>Recent rooms on this device</h3><div id="saved-rooms"></div></section>
-    <div class="home-actions"><button id="back-practice" class="text-button">Solo practice</button><button id="resume-room" class="text-button" hidden>Return to auction</button></div>
+    <div class="home-actions"><button id="back-practice" class="text-button">Solo practice</button><button id="resume-room" class="text-button" hidden>Return to auction</button><button id="home-trades" class="secondary" type="button" aria-haspopup="dialog">Trade players</button></div>
   </div>
     </section>
   </div>
@@ -158,6 +157,12 @@
     <label class="setting-toggle"><input type="checkbox" name="bonus"><span><strong>Variety bonus</strong><small>Earn ₹5 Cr once when your squad covers three roles.</small></span></label>
     <p>Each franchise can sign up to 15 players.</p><button class="primary" type="submit">Save settings</button>
   </form>
+</dialog>
+<dialog id="finish-request-dialog" aria-labelledby="finish-request-title">
+  <div class="dialog-heading"><h2 id="finish-request-title">Finish bidding?</h2><button type="button" class="icon-button close" aria-label="Close finish request">×</button></div>
+  <p>The current leading bid will stand. Any remaining lots, including the unsold round, will be skipped. Every seated manager still has to confirm before results open.</p>
+  <button class="primary" id="request-finish" type="button">Close bidding</button>
+  <p class="dialog-message" data-room-message role="status"></p>
 </dialog>
 <dialog id="finish-dialog" aria-labelledby="finish-title">
   <div class="dialog-heading"><h2 id="finish-title">Confirm your squad</h2><button type="button" class="icon-button close" aria-label="Close finish confirmation">×</button></div>

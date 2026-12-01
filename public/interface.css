@@ -317,3 +317,8 @@ dialog { background: #151d28; border-color: #455168; }
 
 .dialog-message:empty { display: none; }
 .dialog-message { color: var(--gold); }
+
+@media (max-width: 530px) {
+  .in-auction .room-bar-options { flex: 0 1 auto; }
+  .in-auction .room-bar-options button { padding-inline: 6px; }
+}

@@ -18,7 +18,7 @@ Deploy through Vercel Functions. Set `ROOM_BRIDGE_URL`, `ROOM_BRIDGE_TOKEN`, and
 - Market value uses the most recent published amount from the [2026 auction](https://www.iplt20.com/auction/2026/sold), [2025 retentions](https://www.iplt20.com/cms/files/jot2qw8s50z1/7a6GEXbjtPPPsKin7AJNcm/8aa5d3365eb6f019ab8226f42713095e/IPL-2025-Retained-Players.pdf), or [2025 auction](https://www.iplt20.com/auction/2025/sold). Players without a matched price receive a provisional demand baseline. A logarithmic scale caps the influence of unusually high fees.
 - Franchise seats show signed players and winning bids throughout the auction. After the auction, every entrant can see the standings, each squad's selected XI, bench, and scoring breakdown. The optimizer chooses a legal XI from up to 15 signed players. Squads with fewer than 11 are eliminated. An XI needs a wicketkeeper, four batting options, five bowling options, and no more than four overseas players to place.
 - The final score uses 60% selected XI player ratings and 40% XI composition. Individual stats and player ratings appear in the final results, including a searchable player list. Composition evaluates the wicketkeeper, top order, middle order, batting depth, the five strongest bowling options, pace/spin variety, and overseas balance. Ranking uses the full score, then composition and franchise ID for exact ties. The podium counts down from third to the champion.
-- Public auction reports show upcoming lots, sold and unsold players, and the available purse of each active team. Highest bid includes the current leading bid. Best pick compares IPL performance with the square root of the actual in-game purchase price, rewarding strong players bought cheaply.
+- Public auction reports show upcoming lots in a shuffled display order, sold and unsold players, and the available purse of each active team. Highest bid includes the current leading bid. Best pick compares IPL performance with the square root of the actual in-game purchase price, rewarding strong players bought cheaply.
 
 ## Auction timing
 
@@ -27,8 +27,8 @@ New rooms and Solo Practice start each lot with ten seconds. Hosts can choose a 
 ## Unsold round, trades, and finishing
 
 - First-round unsold players come back once at the same reserve. Bidding ends early if every active franchise fills all 15 slots.
-- After bidding, any two active managers may complete a one-for-one player swap. The franchise receiving the player with the higher winning bid pays the difference from its purse. Both teams must approve, and each franchise can complete at most two trades. Original sale prices stay in the auction history.
-- Every seated manager must confirm the current squads before the results unlock. Completing a trade or removing a manager resets confirmations. Hosts can remove a manager from More → Manage players. Kicked managers lose access to the room, including its chat and results.
+- From the start of bidding through squad review, any two active managers may complete a one-for-one player swap. The franchise receiving the player with the higher winning bid pays the difference from its purse. Both teams must approve, and each franchise can complete at most two trades. Original sale prices stay in the auction history.
+- Every seated manager must confirm the current squads before the results unlock. Completing a trade or removing a manager resets confirmations. Hosts can select **Manage** to remove a manager. **Finish game** closes bidding early, awards any current leading bid and skips the remaining lots. The results still require every seated manager to confirm. Kicked managers lose access to the room, including its chat and results.
 
 ## Chat stickers
 
