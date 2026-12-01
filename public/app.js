@@ -628,8 +628,13 @@ function renderDock() {
   $('bid').disabled = (!turn && !finished) || (turn && (passed || (room.lead !== myId && amount > balance(room,myId)) || count >= limit));
   const stageLabel = {waiting:'Waiting for host',paused:'Paused',result:'Lot closed'};
   $('podium-replay').hidden = !finished || !standings.some(entry => entry.rank);
-  $('bid').innerHTML = icon(finished ? 'trophy' : 'gavel') + ' ' + (finished ? 'Results' : !turn ? stageLabel[room.status] :
-    room.lead === myId ? 'You lead · ' + format(room.price) : count >= limit ? 'Squad full' : amount > balance(room,myId) ? 'Purse too low' : 'Bid ' + format(amount));
+  const state = finished ? 'results' : turn && room.lead === myId ? 'leading' : 'bidding';
+  if ($('bid').dataset.state !== state) {
+    $('bid').dataset.state = state;
+    $('bid-icon').innerHTML = icon(finished ? 'trophy' : 'gavel');
+  }
+  $('bid-label').textContent = finished ? 'Results' : !turn ? stageLabel[room.status] :
+    room.lead === myId ? 'You lead · ' + format(room.price) : count >= limit ? 'Squad full' : amount > balance(room,myId) ? 'Purse too low' : 'Bid ' + format(amount);
 }
 
 function renderTableDialog() {
@@ -792,11 +797,17 @@ $('sound').onclick = async () => {
 
 function animateAcceptedBid(button) {
   if (reducedMotion.matches) return;
-  button.animate([
-    {filter:'brightness(1)',boxShadow:'inset 0 1px #ffedc5,0 0 0 0 #f2bd70b3'},
-    {filter:'brightness(1.16)',boxShadow:'inset 0 1px #fff3dd,0 0 0 3px #f2bd70a0',offset:.31},
-    {filter:'brightness(1)',boxShadow:'inset 0 1px #ffedc5,0 0 0 8px #f2bd7000'}
-  ],{duration:380,easing:'ease-out'});
+  button.querySelector('.bid-stamp').animate([
+    {transform:'rotate(0)'},
+    {transform:'translateY(-3px) rotate(-24deg)',offset:.3},
+    {transform:'translateY(2px) rotate(11deg)',offset:.63},
+    {transform:'rotate(0)'}
+  ],{duration:300,easing:'cubic-bezier(.2,.7,.25,1)'});
+  button.querySelector('.bid-sweep').animate([
+    {transform:'translateX(-100%)',opacity:0},
+    {opacity:.78,offset:.45},
+    {transform:'translateX(100%)',opacity:0}
+  ],{duration:460,easing:'ease-out'});
 }
 
 $('bid').onclick = async event => {
