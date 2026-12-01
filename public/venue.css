@@ -1,166 +1,64 @@
+/* The photograph is split along its LED bezel so the live text can resize with the screen. */
 #auction-shell .hall {
-  grid-template: clamp(112px,22vh,205px) minmax(0,1fr) auto / minmax(0,1fr);
+  --venue-art: url('./assets/auction-venue.webp');
+  --venue-width: 100%;
+  --screen-inset: clamp(10px,1.5vw,23px);
+  grid-template: minmax(34px,1fr) auto minmax(205px,1.6fr) / minmax(0,1fr);
   gap: 0;
   padding: 0;
-  min-height: 0;
-  background: var(--surface);
-  border-color: var(--edge);
-  border-radius: 20px;
+  background: #080d17;
+}
+.hall::before, .hall::after, .venue-screen, .hall .seating, .hall .scene-header { grid-column: 1; }
+.hall::before, .hall::after {
+  content: '';
+  align-self: stretch;
+  z-index: -1;
+  background-repeat: no-repeat;
+}
+.hall::before {
+  grid-row: 1;
+  background-image: linear-gradient(#04071170,transparent 70%),var(--venue-art);
+  background-size: 100% 100%,var(--venue-width) 268.82%;
+  background-position: center top;
 }
 .hall .scene-header {
-  align-self: stretch;
-  align-items: flex-end;
-  padding: clamp(15px,2.4vw,33px);
-  background:
-    linear-gradient(90deg,#0d1914e0 0%,#0d181680 46%,#0b15134d 100%),
-    linear-gradient(0deg,#111a16b5,transparent 55%),
-    url('./assets/auction-venue.webp') center 67% / cover;
-  border-bottom: 1px solid #344339;
+  grid-row: 1;
+  align-self: start;
+  padding: 8px 10px;
+  z-index: 1;
 }
-#view-label {
-  display: block;
-  color: #f7faee;
-  font: 720 clamp(23px,3vw,39px)/1 var(--title);
-  letter-spacing: -.05em;
-}
-.live {
-  padding: 6px 10px;
-  border-radius: 999px;
-  border-color: #546459;
-  background: #192721e8;
-  color: #e2e9de;
-  font-weight: 700;
-}
-.live[data-state=live] { background: #1b3529; border-color: #457256; color: #bff4cb; }
-.live[data-state=review] { background: #27311f; border-color: #607349; color: #dcf4b5; }
-
 .venue-screen {
   position: relative;
-  min-height: 0;
-  align-self: stretch;
-  display: grid;
-  align-items: center;
-  padding: clamp(15px,2.7vw,36px);
-  background: radial-gradient(ellipse at 15% 90%,#202f27 0%,transparent 65%);
+  grid-row: 2;
+  background-image: var(--venue-art);
+  background-size: var(--venue-width) 568.18%;
+  background-position: center 45.15%;
+  background-repeat: no-repeat;
 }
+.hall::after {
+  grid-row: 3;
+  background-image: linear-gradient(#04091947,#040919ad 42%,#050c1ad6),var(--venue-art);
+  background-size: 100% 100%,var(--venue-width) 221.24%;
+  background-position: center bottom;
+}
+.hall .seating { grid-row: 3; padding: 10px 13px; }
+
+/* The 58% stage width sits within the photographed screen's 59% bezel. */
 .venue-screen .stage, .hall.seated .venue-screen .stage {
-  position: static;
-  transform: none;
-  width: 100%;
-  margin: 0;
+  width: min(calc(var(--venue-width) * .58),calc(100% - 14px));
+  margin-inline: auto;
 }
 .venue-screen .stage-board {
-  display: grid;
-  grid-template-columns: minmax(0,1.1fr) minmax(230px,1fr);
-  align-items: center;
-  gap: clamp(15px,2vw,30px);
-  background: transparent;
   border: 0;
   border-radius: 0;
-  padding: 0;
-  overflow: visible;
+  background: transparent;
+  padding: clamp(10px,1.35vw,20px) var(--screen-inset) 0;
   box-shadow: none;
 }
-.stage-set {
-  justify-content: flex-start;
-  align-items: center;
-  gap: 6px 9px;
-  color: var(--muted);
-  line-height: 1.3;
-}
-.stage-set span:first-child { color: var(--gold); }
-.stage-set span + span::before { content: '·'; margin-right: 8px; color: #86978b; }
-.venue-screen .stage-board h2 {
-  margin: 8px 0;
-  color: var(--ink);
-  font-size: clamp(27px,3.8vw,57px);
-  line-height: 1.01;
-  letter-spacing: -.055em;
-  text-wrap: balance;
-}
-.venue-screen .player-meta { color: var(--muted); line-height: 1.4; }
-.venue-screen .price-row {
-  grid-template-columns: minmax(0,1.3fr) minmax(0,.75fr) minmax(0,.67fr);
-  grid-column: 2;
-  align-items: start;
-  gap: 6px 12px;
-  margin: 0;
-  padding: 16px 15px 13px;
-  border: 1px solid var(--edge);
-  border-radius: 13px;
-  background: #111a16;
-}
-.venue-screen .price-row :is(span,small) { color: #b2c0b6; }
-.venue-screen .price-row .price-team { color: #cbd7cb; font-size: 10px; }
-.venue-screen .price-row strong { white-space: nowrap; font-size: clamp(13px,1.15vw,20px); }
-.venue-screen .price-row .lead-price strong, .venue-screen .price-row .stage-clock strong {
-  font-size: clamp(16px,1.65vw,25px);
-}
-.venue-screen .price-row .lead-price strong { color: var(--gold); }
-.venue-screen .timer-bar {
-  grid-column: 1/-1;
-  margin: 5px 0 0;
-  height: 3px;
-  border-radius: 9px;
-  overflow: hidden;
-  background: #33423a;
-}
-.venue-screen .timer-bar span { box-shadow: none; }
-.venue-screen .lobby-stage { grid-template-columns: minmax(0,1fr); }
-.venue-screen .review-stage { grid-template-columns: minmax(0,1.1fr) minmax(190px,.85fr); }
-.review-progress {
-  padding: 15px;
-  border: 1px solid var(--edge);
-  border-radius: 13px;
-  background: #111a16;
-}
-.review-progress label {
-  display: flex;
-  justify-content: space-between;
-  gap: 12px;
-  color: var(--muted);
-  font-size: 12px;
-  font-weight: 620;
-}
-.review-progress strong { color: var(--ink); font-variant-numeric: tabular-nums; white-space: nowrap; }
-.review-progress progress { display: block; margin-top: 10px; width: 100%; height: 5px; accent-color: var(--gold); }
-.review-progress progress::-webkit-progress-bar { background: #34463a; border-radius: 8px; }
-.review-progress progress::-webkit-progress-value { background: var(--gold); border-radius: 8px; }
-
-.hall .seating {
-  --crest-size: clamp(27px,3.25vw,48px);
-  --code-height: 13px;
-  --crest-gap: 5px;
-  align-content: center;
-  padding: 10px clamp(10px,1.5vw,22px);
-  border-top: 1px solid var(--edge);
-  background: #121b17;
-}
-.hall .tables, .hall:has(.lobby-stage) .tables {
-  grid-template: var(--seat-size) / repeat(10,minmax(0,1fr));
-  gap: 9px 6px;
-}
-.hall .table-pin {
-  border-radius: 10px;
-  transition: background-color .15s ease;
-}
-.hall .table-pin[data-mine=true] { background: color-mix(in srgb,var(--team) 13%,transparent); }
-.hall .table-pin[data-leading=true] { background: color-mix(in srgb,var(--team) 16%,transparent); }
-.hall .table-pin[data-confirmed=true]::after {
-  content: '';
-  position: absolute;
-  top: 3px;
-  right: 7px;
-  width: 6px;
-  height: 6px;
-  border-radius: 50%;
-  background: var(--gold);
-  box-shadow: 0 0 0 2px #18231d;
-}
-.table-code { color: #c4cec5; letter-spacing: .035em; font-weight: 730; }
-@media (hover:hover) {
-  .hall .table-pin:hover { background: color-mix(in srgb,var(--team) 16%,transparent); }
-}
+.venue-screen .lobby-stage { padding-bottom: clamp(10px,1.35vw,20px); min-height: clamp(92px,15vh,125px); }
+.venue-screen .stage-board h2 { font-size: clamp(22px,3.6vw,50px); }
+.venue-screen .timer-bar { margin-inline: calc(-1 * var(--screen-inset)); }
+.venue-screen .timer-bar span { box-shadow: 0 0 7px #f2bd5f60; }
 
 .lot-draw {
   position: absolute; z-index: 2; inset: 0;
@@ -205,42 +103,41 @@
   73%,100% { transform: translateY(-85%) rotate(0) scale(1); }
 }
 
-@media (min-width: 821px) and (min-height: 700px) {
-  #auction-shell .hall { grid-template-rows: clamp(172px,30vh,310px) minmax(0,1fr) auto; }
-  .hall .seating { padding-block: 14px; }
+@media (max-width:820px) {
+  #auction-shell .hall { --venue-width: 158%; grid-template-rows: minmax(32px,1fr) auto minmax(145px,1.25fr); }
 }
-@media (max-width: 820px) {
-  #auction-shell .hall { grid-template-rows: clamp(84px,17vh,155px) minmax(0,1fr) auto; }
-  .venue-screen { padding: 14px 17px; }
-  .hall .seating { --crest-size: 32px; }
+@media (max-width:530px) {
+  .venue-screen .stage-board h2 { font-size: clamp(21px,6vw,32px); }
+  .venue-screen .stage-board .player-meta { font-size: 12px; }
+  .venue-screen .price-row { margin-top: 6px; padding-block: 6px; }
+  .hall .seating { padding: 6px 5px; }
 }
-@media (max-width: 600px) {
-  .hall .scene-header { padding: 14px; justify-content: space-between; }
-  .venue-screen .stage-board, .venue-screen .review-stage { grid-template-columns: minmax(0,1fr); gap: 10px; }
-  .venue-screen .price-row { grid-column: 1; padding: 12px 12px 10px; }
-  .venue-screen .price-row .lead-price strong, .venue-screen .price-row .stage-clock strong {
-    font-size: clamp(18px,5vw,22px);
+@media (max-height:640px) and (orientation:portrait) {
+  #auction-shell .hall { grid-template-rows: minmax(32px,.7fr) auto minmax(128px,1fr); }
+}
+@media (max-height:490px) and (orientation:landscape) {
+  #auction-shell .hall { --venue-width: 145%; grid-template-rows: minmax(28px,1fr) auto minmax(58px,.7fr); }
+  .venue-screen .stage-board { padding-top: 7px; }
+  .venue-screen .stage-board:not(.lobby-stage) {
+    display: grid; grid-template: auto auto auto 3px / minmax(0,1fr) minmax(0,1fr); gap: 2px 10px;
   }
-  .venue-screen .stage-board h2 { font-size: clamp(27px,8vw,42px); }
-  .hall .tables, .hall:has(.lobby-stage) .tables { grid-template: repeat(2,var(--seat-size)) / repeat(5,minmax(0,1fr)); }
-}
-@media (max-height: 660px) and (orientation: portrait) {
-  #auction-shell .hall { grid-template-rows: 66px minmax(0,1fr) auto; min-height: 355px; }
-  #auction-shell > .arena { overflow-y: auto; }
-  .hall .seating { --crest-size: 26px; padding-block: 8px; }
-  .venue-screen { padding: 10px 13px; }
-  .venue-screen .stage-board h2 { margin-block: 4px; }
-}
-@media (max-height: 490px) and (orientation: landscape) {
-  #auction-shell .hall { grid-template-rows: 50px minmax(0,1fr) auto; min-height: 206px; }
-  #auction-shell > .arena { overflow-y: auto; }
-  .hall .seating { --crest-size: 27px; padding-block: 5px; }
-  .venue-screen { padding: 7px 13px; }
-  .hall .scene-header { padding: 7px 13px; }
-  .venue-screen .stage-board h2 { margin-block: 4px; font-size: clamp(20px,5vh,30px); }
-  .venue-screen .price-row { padding: 7px 8px; }
+  .venue-screen .stage-set, .venue-screen .stage-board:not(.lobby-stage) h2,
+  .venue-screen .stage-board:not(.lobby-stage) .player-meta { grid-column: 1; }
+  .venue-screen .stage-board:not(.lobby-stage) .player-meta { padding-bottom: 5px; }
+  .venue-screen .stage-board:not(.lobby-stage) .price-row {
+    grid-area: 1/2/4/3; align-self: center; margin: 0; padding-left: 6px;
+    border: 0; border-left: 1px solid #344867;
+  }
+  .venue-screen .timer-bar { grid-column: 1/-1; }
+  .venue-screen .stage-board h2 { font-size: clamp(19px,4vh,25px); margin-block: 3px; }
+  .venue-screen .price-row { margin-top: 5px; padding-block: 4px; }
+  .venue-screen .price-row .lead-price strong, .venue-screen .price-row .stage-clock strong { font-size: 20px; }
+  .hall .seating { padding: 4px; }
+  .hall .tables, .hall:has(.lobby-stage) .tables {
+    grid-template: var(--seat-size) / repeat(10,minmax(0,1fr));
+    gap: 3px;
+  }
 }
 @media (prefers-reduced-motion: reduce) {
   .lot-draw { display: none; }
-  .hall .table-pin { transition: none; }
 }
