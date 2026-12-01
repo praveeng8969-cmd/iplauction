@@ -64,7 +64,7 @@
   position: absolute; z-index: 2; inset: 0;
   display: grid; place-items: center; overflow: hidden; pointer-events: none;
   background: radial-gradient(ellipse at center,#203858,#081323 75%);
-  animation: draw-overlay .58s ease both;
+  animation: draw-overlay 1.05s ease both;
 }
 .draw-machine {
   width: min(78%,248px); height: 84%;
@@ -87,7 +87,7 @@
   width: 85%; padding: 5px 7px;
   border-radius: 3px; border: 1px solid #b5a684;
   background: #f6edd5; color: #302417; box-shadow: 0 4px 10px #0008;
-  transform-origin: 50% 100%; animation: draw-slip .45s cubic-bezier(.24,.69,.22,1) both;
+  transform-origin: 50% 100%; animation: draw-slip .82s cubic-bezier(.24,.69,.22,1) both;
   text-align: center;
 }
 .draw-paper span { font-size: 9px; color: #63401f; font-weight: 760; text-transform: uppercase; letter-spacing: .12em; }

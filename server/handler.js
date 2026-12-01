@@ -99,7 +99,10 @@ async function roomRequest(request,store,path,method,user) {
   if (!match) return json({error:'Page not found.'},404);
   const [,code,command='state'] = match;
   if (method === 'POST' && command === 'sticker') return uploadSticker(request,store,user,code);
-  if (method === 'GET' && ['state','lookup'].includes(command)) return handleRoom(store,user,code,command,{});
+  if (method === 'GET' && ['state','lookup'].includes(command)) {
+    const since = new URL(request.url).searchParams.get('since');
+    return handleRoom(store,user,code,command,{since:since !== null && /^\d+$/.test(since) ? Number(since) : null});
+  }
   if (method === 'POST' && ['join','settings','start','bid','chat','pause','resume','finish'].includes(command)) {
     const data = await getBody(request);
     return data ? handleRoom(store,user,code,command,data) : json({error:'Invalid request.'},400);

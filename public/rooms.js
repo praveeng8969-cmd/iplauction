@@ -14,22 +14,27 @@ function recentRooms() {
 }
 
 async function request(path,data) {
+  const sentAt = Date.now();
   const response = await fetch(path,data === undefined ? {cache:'no-store',signal:AbortSignal.timeout(12000)} : {
     method:'POST',signal:AbortSignal.timeout(12000),headers:{'Content-Type':data instanceof Blob ? (data.type || 'application/octet-stream') : 'application/json'},
     body:data instanceof Blob ? data : JSON.stringify(data)
   });
+  const receivedAt = Date.now();
   if (response.status === 204) return null;
   let payload;
   try { payload = await response.json(); }
   catch { throw new Error('The room service is temporarily unavailable.'); }
   if (!response.ok) throw Object.assign(new Error(payload.error || 'The room service is temporarily unavailable.'),{status:response.status});
+  if (Number.isFinite(payload.serverNow)) {
+    const estimatedTripToClient = Math.min(150,(receivedAt - sentAt) / 2);
+    payload.clockOffset = payload.serverNow - receivedAt + estimatedTripToClient;
+  }
   return payload;
 }
 
 export function onlineRooms({onRoom,onPractice,notify,crest}) {
   let ready = false;
   let active = null;
-  let receivedAt = 0;
   let timer = null;
   let polling = false;
   let failedPolls = 0;
@@ -80,8 +85,7 @@ export function onlineRooms({onRoom,onPractice,notify,crest}) {
     if (active && active.room.code === snapshot.room.code && active.room.revision > snapshot.room.revision) return;
     const changed = active?.room.code !== snapshot.room.code || active.room.revision !== snapshot.room.revision;
     active = snapshot;
-    receivedAt = performance.now();
-    renderBar();
+    if (changed || $('room-seats').hasAttribute('title')) renderBar();
     onRoom(snapshot,changed);
   }
 
@@ -89,11 +93,11 @@ export function onlineRooms({onRoom,onPractice,notify,crest}) {
     clearTimeout(timer);
     if (!active) return;
     const phase = active.room.status;
-    let regular = document.hidden ? 20000 : phase === 'finished' ? 8000 : 4200;
+    let regular = document.hidden ? 20000 : phase === 'finished' ? 8000 : 1200;
     if (!document.hidden && (phase === 'bidding' || phase === 'result')) {
       const boundary = phase === 'bidding' ? active.room.deadline : active.room.nextAt;
-      const remaining = boundary - active.serverNow - (performance.now() - receivedAt);
-      regular = Math.min(1450,Math.max(80,remaining + 35));
+      const remaining = boundary - (Date.now() + active.clockOffset);
+      regular = Math.min(500,Math.max(80,remaining + 35));
     }
     const retry = Math.min(30000,1500 * 2 ** failedPolls);
     timer = setTimeout(poll,failedPolls ? retry : delay ?? regular);
@@ -105,10 +109,13 @@ export function onlineRooms({onRoom,onPractice,notify,crest}) {
     if (polling) return queuePoll(300);
     polling = true;
     try {
-      const snapshot = await request('/api/rooms/' + code);
+      const snapshot = await request('/api/rooms/' + code + '?since=' + active.room.revision);
       if (active?.room.code === code) {
         failedPolls = 0;
-        apply(snapshot);
+        if (!snapshot.unchanged) apply(snapshot);
+        else if (snapshot.revision === active.room.revision) {
+          apply({...active,serverNow:snapshot.serverNow,clockOffset:snapshot.clockOffset});
+        }
         $('room-seats').removeAttribute('title');
       }
     } catch (error) {

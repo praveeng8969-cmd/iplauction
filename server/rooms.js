@@ -169,7 +169,12 @@ export async function handleRoom(store,user,code,command,data) {
     const advanced = advance(room,now);
     const changed = command === 'state' ? false : makeChange(room,user,command,data,now);
     if (changed instanceof Response) return changed;
-    if (!advanced && !changed) return json(snapshot(room,user));
+    if (!advanced && !changed) {
+      if (command === 'state' && data.since === room.revision) {
+        return json({unchanged:true,revision:room.revision,serverNow:Date.now()});
+      }
+      return json(snapshot(room,user));
+    }
     room.revision = record.version + 1;
     if (await store.save(code,room,record)) return json(snapshot(room,user));
   }
