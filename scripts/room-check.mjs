@@ -40,7 +40,8 @@ for (const key of ['owner','members','order']) assert.ok(!(key in room));
 const lobbyOrder = room.upcoming.map(({player}) => player[0]);
 assert.equal(lobbyOrder.length,250);
 assert.equal(new Set(lobbyOrder).size,250);
-assert.deepEqual(room.upcoming.map(({player}) => player[5]),players.map(player => player[5]));
+assert.deepEqual([...lobbyOrder].sort(),players.map(([name]) => name).sort());
+assert.ok(new Set(room.upcoming.slice(0,25).map(({player}) => player[5])).size > 1);
 const path = '/api/rooms/' + room.code;
 assert.equal((await call(path,{cookie:outsider})).status,403);
 assert.equal((await call(path+'/start',{cookie:host,data:{}})).status,409);
@@ -109,12 +110,16 @@ for (let set=1;set<=10;set++) {
   assert.equal(players.filter(player => player[5] === label).length,25);
 }
 assert.equal(started.room.pool,currentPool);
-assert.notDeepEqual(full.room.upcoming.map(({player}) => player[0]),lobbyOrder);
+assert.notDeepEqual(full.room.upcoming.slice(0,25).map(({player}) => player[0]),lobbyOrder.slice(0,25));
+assert.deepEqual(fullState.room.upcoming,full.room.upcoming);
 assert.equal(players[2][3],150);
 assert.equal(players[15][7],'WK');
 assert.equal(players[245][8],'RR');
 assert.equal(new Set(players.map(player => player[0])).size,250);
 const clockRoom = makeRoom('900902','practice','CHE','Host',10000);
+assert.equal(new Set(clockRoom.order).size,players.length);
+assert.ok(new Set(clockRoom.order.slice(0,25).map(index => players[index][5])).size > 1);
+assert.equal(playerAt(clockRoom),players[clockRoom.order[0]]);
 const originalDeadline = clockRoom.deadline;
 const eightSecondsLeft = originalDeadline - 8000;
 assert.equal(placeBid(clockRoom,'CHE',nextBid(clockRoom),eightSecondsLeft),undefined);
@@ -191,7 +196,7 @@ const fixed = [
   ...players.filter(([ ,country,role]) => country === 'India' && role.toLowerCase().includes('bowler')).slice(0,5),
   ...players.filter(([ ,country,role]) => country === 'India' && role === 'All-rounder').slice(0,3),
 ];
-gradeRoom.results = fixed.map((player,index) => ({lot:players.indexOf(player),team:'CHE',price:100,index}));
+gradeRoom.results = fixed.map((player,index) => ({lot:gradeRoom.order.indexOf(players.indexOf(player)),team:'CHE',price:100,index}));
 const lineup = bestXI(gradeRoom,'CHE');
 assert.equal(lineup.entries.length,11);
 assert.equal(lineup.valid,true);
@@ -232,5 +237,5 @@ const image = await call(mediaPath+'/stickers/'+imageId,{cookie:host});
 assert.equal(image.headers.get('content-type'),'image/png');
 assert.deepEqual(new Uint8Array(await image.arrayBuffer()),png);
 assert.equal((await call(mediaPath+'/stickers/'+imageId,{cookie:outsider})).status,403);
-console.log('Passed 250-player pool, ten shuffled sets, counter-bid timing, sale and value awards, squad cap and XI scoring.');
+console.log('Passed 250-player pool, full room shuffling, counter-bid timing, sale and value awards, squad cap and XI scoring.');
 console.log('Passed guest sessions, room capacity, chat and private sticker uploads, bid concurrency and same-device recovery.');

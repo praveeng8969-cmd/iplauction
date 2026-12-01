@@ -1,4 +1,4 @@
-import { teams, poolFor, lotCount, playerCategory, duration, lotDuration, lotBase, mysteryLot, playerAt, squadLimit, earnedBonus, format, makeRoom, balance, roster, nextBid, bid, advance, practiceBid } from './game.js';
+import { teams, poolFor, lotCount, lotSet, playerCategory, duration, lotDuration, lotBase, mysteryLot, playerAt, squadLimit, earnedBonus, format, makeRoom, balance, roster, nextBid, bid, advance, practiceBid } from './game.js';
 import { onlineRooms } from './rooms.js';
 import { giphyIdPattern, stickers, stickerLimit } from './stickers.js';
 import { featuredGifs, gifCategories, separateGifPacks, gifMedia, giphySearchResults } from './gifs.js';
@@ -130,14 +130,14 @@ function renderStage() {
   }
 
   const player = playerAt(room);
-  const [name,country,role,,,set] = player ?? ['Mystery player','','','','','Mystery'];
+  const [name,country,role] = player ?? ['Mystery player','',''];
   const base = format(lotBase(room));
   const team = room.lead ? teamById[room.lead] : null;
   const closed = status === 'result';
   const meta = player ? [country,role,player[8] ? 'Prev. ' + player[8] : ''].filter(Boolean).join(' · ') :
     'Revealed when this lot closes';
   const lot = 'Lot ' + (room.lot + 1) + ' / ' + lotCount(room);
-  const category = [set,player?.[7] && playerCategory(player)].filter(Boolean).join(' · ');
+  const category = [lotSet(room,room.lot,player),player?.[7] && playerCategory(player)].filter(Boolean).join(' · ');
   const price = team ? format(room.price) : closed ? 'Unsold' : base;
   const priceLabel = closed ? team ? 'Sold for' : 'Result' : team ? 'Current bid' : 'Opening bid';
   const detail = team ? '<span class="price-team" ' + color(team) + '>' + crest(team) + team[1] + '</span>' :
@@ -368,7 +368,10 @@ function upcomingSchedule() {
   if (room.status === 'finished') return [];
   if (room.upcoming?.length) return room.upcoming;
   const start = room.status === 'waiting' ? 0 : room.lot+1;
-  return poolFor(room).slice(start).map((player,index) => ({lot:start+index,player}));
+  return poolFor(room).slice(start).map((fallback,index) => {
+    const lot = start+index;
+    return {lot,player:mysteryLot(room,lot) ? null : playerAt(room,lot) ?? fallback};
+  });
 }
 
 function upcomingList(rows, empty) {
@@ -415,7 +418,7 @@ function renderReport(view = report) {
       (results.length ? results.map(({lot,team,price}) => {
         const player = playerAt(room,lot);
         return '<div class="pool-row"><div><strong>' + player[0] + '</strong><small>' +
-          (team ? teamById[team][1] : 'No bids · ' + player[5]) + '</small></div><b>' +
+          (team ? teamById[team][1] : 'No bids · ' + lotSet(room,lot,player)) + '</small></div><b>' +
           format(team ? price : player[3]) + (team ? '' : '<small>Reserve</small>') + '</b></div>';
       }).join('') : '<p class="empty">No players ' + (sold ? 'sold' : 'unsold') + ' yet.</p>');
   }

@@ -46,6 +46,9 @@ export const orderedPool = room => [currentPool,'ipl-experienced-v1'].includes(r
 export const poolFor = room => room.pool === currentPool ? customPlayers : room.pool === 'ipl-experienced-v1' ? experiencedPlayers : room.pool === 'ipl-2026' ? auctionPlayers : legacyPlayers;
 export const lotCount = room => poolFor(room).length;
 export const varietyBonus = 500;
+export const lotSet = (room,lot,player) => room.pool === currentPool
+  ? 'Set ' + String(Math.floor(lot / 25) + 1).padStart(2,'0')
+  : player?.[5];
 export function playerAt(room,lot=room.lot) {
   if (room.catalog) return room.catalog[lot];
   return poolFor(room)[room.order?.[lot] ?? lot];
@@ -73,26 +76,19 @@ export function addEvent(room, event) {
   room.events.length = Math.min(room.events.length, 80);
 }
 
-function shuffledSets(pool) {
-  const sets = new Map();
-  for (const [index,player] of pool.entries()) {
-    const set = player[5];
-    if (!sets.has(set)) sets.set(set,[]);
-    sets.get(set).push(index);
+function shuffleLots(pool) {
+  const order = pool.map((_,index) => index);
+  for (let i=order.length-1;i>0;i--) {
+    const j = Math.floor(Math.random() * (i+1));
+    [order[i],order[j]] = [order[j],order[i]];
   }
-  for (const order of sets.values()) {
-    for (let i=order.length-1;i>0;i--) {
-      const j = Math.floor(Math.random() * (i+1));
-      [order[i],order[j]] = [order[j],order[i]];
-    }
-  }
-  return [...sets.values()].flat();
+  return order;
 }
 
 export function makeRoom(code, mode, team, name, now) {
   const room = {code, mode, pool:currentPool, status:'waiting', lot:0, deadline:null, nextAt:null, lead:null, price:0,
     seats:{[team]:name}, host:team, events:[], eventId:0, results:[], raised:[]};
-  if (mode === 'online') room.order = shuffledSets(poolFor(room));
+  room.order = shuffleLots(poolFor(room));
   addEvent(room,{kind:'room'});
   if (mode === 'practice') startLot(room, now);
   return room;
