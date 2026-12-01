@@ -499,3 +499,185 @@ dialog { background: #151d28; border-color: #455168; }
 @media (prefers-reduced-motion: reduce) {
   #podium-count, #podium-dialog[data-phase=reveal] .podium-award { animation: none !important; }
 }
+
+#watch-room { width: 100%; margin-block: 9px; }
+.chat-delivery {
+  display: block;
+  width: fit-content;
+  border: 0;
+  padding: 3px 0 0;
+  background: none;
+  color: var(--gold);
+  font-size: 11px;
+}
+.chat-delivery:enabled { text-decoration: underline; }
+
+#trades-dialog { width: min(660px,calc(100% - 22px)); }
+.trade-heading-status {
+  display: grid;
+  gap: 9px;
+  padding: 12px 14px;
+  border: 1px solid #394d67;
+  border-radius: 12px;
+  background: #111a28;
+}
+.trade-heading-status progress { width: 100%; height: 5px; accent-color: var(--gold); }
+.trade-steps {
+  display: grid;
+  grid-template-columns: repeat(3,minmax(0,1fr));
+  gap: 5px;
+  padding: 0;
+  margin: 12px 0;
+  list-style: none;
+  counter-reset: trades;
+}
+.trade-steps li {
+  counter-increment: trades;
+  display: flex;
+  align-items: center;
+  gap: 5px;
+  padding: 6px;
+  border-radius: 8px;
+  background: #1e2b3d;
+  color: #d9e1ed;
+  font-size: 12px;
+}
+.trade-steps li::before {
+  content: counter(trades);
+  display: grid;
+  place-items: center;
+  width: 18px;
+  height: 18px;
+  border-radius: 50%;
+  color: #ffdfa1;
+  background: #3d3b32;
+  font-size: 10px;
+}
+#trades-dialog .trade-form, .trade-offer {
+  padding: 12px;
+  border: 1px solid #394a65;
+  border-radius: 13px;
+  background: linear-gradient(150deg,#233045,#182230 68%);
+  animation: result-rise .32s ease-out both;
+}
+.trade-offer + .trade-offer { margin-top: 8px; }
+.trade-offer .trade-settlement { color: #ffd98d; }
+.trade-matchup {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  margin-block: 9px;
+}
+.trade-player-card {
+  flex: 1 1 0;
+  min-width: 0;
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  padding: 9px;
+  border: 1px solid color-mix(in srgb,var(--team) 32%,#344561);
+  border-radius: 10px;
+  background: color-mix(in srgb,var(--team) 12%,#111a29);
+}
+.trade-player-card :is(small,strong,span) { display: block; overflow-wrap: anywhere; }
+.trade-player-card small { font-size: 10px; color: var(--gold); }
+.trade-player-card strong { font-size: 14px; }
+.trade-player-card span { font-size: 11px; color: #d1deee; }
+.trade-swap-symbol { color: #ffdb9b; font-size: 24px; }
+
+#trade-showcase {
+  position: fixed;
+  inset: 0;
+  margin: auto;
+  width: min(680px,calc(100% - 20px));
+  padding: clamp(12px,4vw,33px);
+  isolation: isolate;
+  overflow: hidden;
+  text-align: center;
+  border: 1px solid #d8b978;
+  background: radial-gradient(ellipse at 7% 35%,color-mix(in srgb,var(--trade-from) 32%,#152135),transparent 64%),
+    radial-gradient(ellipse at 93% 35%,color-mix(in srgb,var(--trade-to) 32%,#152135),transparent 66%),#0a1220;
+  box-shadow: 0 24px 96px #000d;
+  animation: trade-enter .48s cubic-bezier(.18,.79,.24,1.12) both;
+}
+#trade-showcase:not(:modal) { pointer-events: none; z-index: 38; }
+#trade-showcase::backdrop { background: #040811b8; }
+#trade-showcase-close { pointer-events: auto; margin-top: 13px; }
+.trade-showcase-copy { position: relative; }
+.trade-showcase-copy h2 { font-size: clamp(26px,6vw,48px); letter-spacing: -.06em; }
+.trade-showcase-copy .trade-player-card:first-child { animation: trade-slide .54s .18s ease-out both; }
+.trade-showcase-copy .trade-player-card:last-child { --trade-start: 44px; animation: trade-slide .54s .18s ease-out both; }
+.trade-confirm-mark { display: inline-grid; place-items: center; width: 32px; height: 32px; border-radius: 50%;
+  background: #f8d483; color: #2c1c09; font-weight: 900; animation: trade-seal .55s .2s ease-out both; }
+.trade-burst { position: absolute; z-index: -1; inset: -40%; opacity: 0;
+  background: conic-gradient(from 30deg,transparent 11%,#ffecbf5c 14%,transparent 19% 49%,#ffecbf55 54%,transparent 59%);
+  animation: trade-burst 1.2s .24s ease-out both; }
+@keyframes trade-enter { from { opacity: 0; transform: translateY(24px) scale(.94); } }
+@keyframes trade-slide { from { opacity: 0; transform: translateX(var(--trade-start,-44px)); } }
+@keyframes trade-seal { from { opacity: 0; transform: scale(1.8) rotate(-25deg); } }
+@keyframes trade-burst { 40% { opacity: .68; } to { opacity: 0; transform: rotate(63deg) scale(1.35); } }
+
+#results-dialog { width: min(1000px,calc(100% - 22px)); }
+.results-podium { display: grid; grid-template-columns: repeat(auto-fit,minmax(min(100%,130px),1fr)); gap: 8px; margin-block: 15px; }
+.result-medal {
+  --award-tint: #a9bfd3;
+  display: grid;
+  justify-items: center;
+  gap: 5px;
+  min-width: 0;
+  padding: 9px 7px;
+  text-align: center;
+  border-radius: 12px;
+  border: 1px solid color-mix(in srgb,var(--award-tint) 40%,#2b394d);
+  background: radial-gradient(ellipse at 50% 0%,color-mix(in srgb,var(--team) 27%,#2c3d55),#131d2c 85%);
+  animation: result-rise .45s var(--result-delay,0ms) ease both;
+  transition: transform .15s ease, border-color .15s ease;
+}
+.result-medal:hover { transform: translateY(-2px); border-color: var(--award-tint); }
+.result-medal[data-place="1"] { --award-tint: #f9d483; }
+.result-medal[data-place="2"] { --result-delay: 100ms; }
+.result-medal[data-place="3"] { --award-tint: #e49f75; --result-delay: 200ms; }
+.result-medal span,.result-medal b { color: var(--award-tint); }
+.result-medal small { color: var(--muted); }
+.result-medal strong { overflow-wrap: anywhere; }
+.results-grid { display: grid; grid-template-columns: minmax(200px,.64fr) minmax(0,1.35fr); gap: 15px; align-items: start; }
+.results-ranking { min-width: 0; }
+.results-ranking h3 { margin-bottom: 8px; font-size: 15px; }
+#results-list { grid-template-columns: minmax(0,1fr); }
+#results-team { min-width: 0; margin-top: 0; border: 1px solid #38485e; border-radius: 12px;
+  padding: 12px; background: radial-gradient(ellipse at top right,color-mix(in srgb,var(--team) 16%,#1b2638),transparent 65%); }
+#results-team > :is(.result-team-title,.result-metrics,.composition-list,.rated-player) { animation: result-rise .4s ease-out both; }
+#results-team > .rated-player:nth-of-type(3n) { animation-delay: 65ms; }
+#results-team .composition-list div { display: grid; grid-template-columns: minmax(0,1fr) auto; }
+#results-team progress { grid-column: 1/-1; width: 100%; height: 4px; accent-color: var(--gold);
+  transform-origin: left; animation: result-meter .65s .12s ease-out both; }
+.podium-flare { position: absolute; inset: 0; opacity: 0; pointer-events: none;
+  background: radial-gradient(ellipse at 50% 55%,var(--shine),transparent 58%); }
+#podium-dialog[data-phase=reveal] .podium-flare { animation: podium-flash .72s ease-out both; }
+#podium-dialog[data-phase=reveal] .podium-entry .crest { animation: result-rise .68s .24s ease-out both; }
+#podium-dialog[data-phase=reveal] .podium-entry h2 { animation: result-rise .66s .39s ease-out both; }
+#podium-dialog[data-phase=reveal] .podium-entry > b { animation: result-rise .55s .58s ease-out both; }
+#podium-dialog[data-phase=reveal] .podium-platform { animation: result-meter .72s ease-out both; transform-origin: center; }
+@keyframes result-rise { from { opacity: 0; transform: translateY(10px); } }
+@keyframes result-meter { from { transform: scaleX(.09); opacity: .35; } }
+@keyframes podium-flash { 25% { opacity: .45; } to { opacity: 0; } }
+
+@media (max-width: 650px) {
+  .results-grid { grid-template-columns: minmax(0,1fr); }
+  #results-list { grid-template-columns: repeat(2,minmax(0,1fr)); }
+  .trade-matchup { gap: 5px; }
+  .trade-player-card { padding: 6px; gap: 5px; }
+  .trade-player-card .crest { width: 27px; height: 27px; }
+}
+@media (max-width: 400px) {
+  .results-podium { grid-template-columns: repeat(3,minmax(0,1fr)); }
+  .result-medal { font-size: 11px; }
+  #results-list { grid-template-columns: minmax(0,1fr); }
+}
+@media (prefers-reduced-motion: reduce) {
+  #trade-showcase, #trade-showcase *, .trade-form, .trade-offer, .result-medal, #results-team *,
+  #podium-dialog[data-phase=reveal] :is(.podium-flare,.podium-entry .crest,.podium-entry h2,.podium-entry > b,.podium-platform) {
+    animation: none !important;
+    transition: none !important;
+  }
+}

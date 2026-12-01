@@ -32,7 +32,7 @@ async function request(path,data) {
   return payload;
 }
 
-export function onlineRooms({onRoom,onPractice,notify,crest}) {
+export function onlineRooms({onRoom,onPractice,notify,crest,isChatOpen}) {
   let ready = false;
   let active = null;
   let timer = null;
@@ -71,12 +71,12 @@ export function onlineRooms({onRoom,onPractice,notify,crest}) {
     $('whatsapp-invite').href = 'https://wa.me/?text=' + encodeURIComponent(text);
     const seated = Object.keys(room.seats).length;
     $('room-seats').textContent = seated + '/' + seatsTotal + ' seated' +
-      (room.status === 'waiting' && seated < 2 ? ' · 2 to start' : '');
+      (active.spectator ? ' · Spectating' : '') + (room.status === 'waiting' && seated < 2 ? ' · 2 to start' : '');
     $('settings-open').hidden = !isHost || room.status !== 'waiting';
     $('host-action').disabled = room.status === 'waiting' && Object.keys(room.seats).length < 2;
     const finish = $('finish-auction');
     const showHostFinish = isHost && (canRequestFinish(room) || room.finishRequested);
-    finish.hidden = room.status !== 'review' && !showHostFinish;
+    finish.hidden = active.spectator || (room.status !== 'review' && !showHostFinish);
     finish.disabled = Boolean(room.finishRequested);
     finish.textContent = room.status === 'review' ? (room.confirmed?.includes(active.team) ? 'Confirmed' : 'Pick XI')
       : room.finishRequested ? 'Finishing…' : 'Finish game';
@@ -107,6 +107,7 @@ export function onlineRooms({onRoom,onPractice,notify,crest}) {
       const remaining = boundary - (Date.now() + active.clockOffset);
       regular = Math.min(500,Math.max(80,remaining + 35));
     }
+    if (!document.hidden && isChatOpen()) regular = Math.min(regular,450);
     const retry = Math.min(30000,1500 * 2 ** failedPolls);
     timer = setTimeout(poll,failedPolls ? retry : delay ?? regular);
   }
@@ -171,9 +172,9 @@ export function onlineRooms({onRoom,onPractice,notify,crest}) {
     failedPolls = 0;
     apply(snapshot);
     try {
-      const entry = {code:snapshot.room.code,team:snapshot.team};
+      const entry = {code:snapshot.room.code,team:snapshot.team,spectator:snapshot.spectator};
       localStorage.setItem(storageKey,JSON.stringify([entry,...recentRooms().filter(room => room.code !== entry.code)].slice(0,8)));
-      localStorage.setItem('auctionGuestName',snapshot.room.seats[snapshot.team]);
+      if (!snapshot.spectator) localStorage.setItem('auctionGuestName',snapshot.room.seats[snapshot.team]);
     } catch {}
     replaceRoomUrl(snapshot.room.code);
     showAuction();
@@ -197,7 +198,10 @@ export function onlineRooms({onRoom,onPractice,notify,crest}) {
     $('create-tab').setAttribute('aria-pressed',mode === 'create');
     $('join-tab').setAttribute('aria-pressed',mode === 'join');
     $('room-lookup').hidden = mode === 'create';
-    $('room-team-area').hidden = mode === 'join' && !lookup;
+    const canWatch = mode === 'join' && lookup?.canSpectate;
+    $('watch-room').hidden = !canWatch;
+    $('watch-room').disabled = busy;
+    $('room-team-area').hidden = mode === 'join' && (!lookup || canWatch);
     $('room-enter').textContent = mode === 'create' ? 'Create room' : 'Join room ' + (lookup?.code ?? '');
     updateEnter();
     const occupied = mode === 'join' ? lookup?.taken ?? [] : [];
@@ -218,13 +222,13 @@ export function onlineRooms({onRoom,onPractice,notify,crest}) {
   }
 
   function savedRooms() {
-    const rooms = recentRooms().filter(room => validCode.test(room?.code) && Object.hasOwn(teamById,room?.team));
+    const rooms = recentRooms().filter(room => validCode.test(room?.code) && (room.spectator || Object.hasOwn(teamById,room?.team)));
     $('room-history').hidden = !rooms.length;
     $('saved-rooms').replaceChildren(...rooms.map(room => {
       const button = document.createElement('button');
       button.className = 'saved-room';
       button.dataset.code = room.code;
-      button.textContent = room.code + ' · ' + teamById[room.team][1];
+      button.textContent = room.code + ' · ' + (room.spectator ? 'Spectator' : teamById[room.team][1]);
       return button;
     }));
   }
@@ -316,6 +320,14 @@ export function onlineRooms({onRoom,onPractice,notify,crest}) {
     } catch (error) { showStatus(error.message); }
     finally { busy = false; updateEnter(); }
   };
+  $('watch-room').onclick = async () => {
+    if (busy || !lookup?.canSpectate) return;
+    busy = true;
+    $('watch-room').disabled = true;
+    try { enter(await request('/api/rooms/' + lookup.code + '/spectate',{})); }
+    catch (error) { showStatus(error.message); }
+    finally { busy = false; $('watch-room').disabled = false; }
+  };
   $('saved-rooms').onclick = async event => {
     const button = event.target.closest('[data-code]');
     if (!button) return;
@@ -337,6 +349,7 @@ export function onlineRooms({onRoom,onPractice,notify,crest}) {
   };
   $('settings-open').onclick = () => {
     const form = $('settings-form');
+    form.elements.squad.value = active.room.settings.squad ?? 15;
     $('mystery-setting').hidden = orderedPool(active.room);
     for (const [key,value] of Object.entries(active.room.settings)) {
       const control = form.elements.namedItem(key);
@@ -351,8 +364,8 @@ export function onlineRooms({onRoom,onPractice,notify,crest}) {
     const form = event.currentTarget;
     const submit = form.querySelector('button[type=submit]');
     submit.disabled = true;
-    const {seconds,purse,mystery,bonus} = form.elements;
-    if (await command('settings',{seconds:Number(seconds.value),purse:Number(purse.value),mystery:mystery.checked,bonus:bonus.checked})) {
+    const {seconds,purse,mystery,bonus,squad} = form.elements;
+    if (await command('settings',{seconds:Number(seconds.value),purse:Number(purse.value),mystery:mystery.checked,bonus:bonus.checked,squad:Number(squad.value)})) {
       $('settings-dialog').close();
       notify('Auction settings saved.');
     }
@@ -360,6 +373,14 @@ export function onlineRooms({onRoom,onPractice,notify,crest}) {
   };
   document.addEventListener('visibilitychange',() => { if (!document.hidden && active) queuePoll(0); });
 
+  async function sendChat(data) {
+    const code = active?.room.code;
+    if (!code) throw new Error('Join a room before sending a message.');
+    const {entry} = await request('/api/rooms/' + code + '/chat',data);
+    if (active?.room.code === code) queuePoll(0);
+    return entry;
+  }
+
   open(invite);
-  return {command,open,hasActiveRoom:() => !!active,refresh:() => queuePoll(0)};
+  return {command,sendChat,open,hasActiveRoom:() => !!active,refresh:() => queuePoll(0)};
 }

@@ -30,6 +30,10 @@ New rooms and Solo Practice start each lot with ten seconds. Hosts can choose a 
 - From the start of bidding through squad review, any two active managers may complete a one-for-one player swap. The franchise receiving the player with the higher winning bid pays the difference from its purse. The first manager requests only a player. The receiving manager chooses the return player, then the first manager approves the swap. Each approval is checked against the current squads and purses, and each franchise can complete at most two trades. Original sale prices stay in the auction history.
 - Every seated manager must confirm their lineup or acknowledge ineligibility before the results unlock. Completing a trade or removing a manager resets confirmations. Hosts can select **Manage** to remove a manager. **Finish game** closes bidding early, awards any current leading bid and skips the remaining lots. The results still require every seated manager to confirm. Kicked managers lose access to the room, including its chat and results.
 
+## Room settings and spectators
+
+The host can choose a squad cap of 13, 14 or 15 before bidding starts. The default is 15. With all 10 franchises seated, additional guests can use the room code to join as read-only spectators, including after bidding starts.
+
 ## Chat stickers
 
 Room members can send reaction stickers or upload PNG, JPEG, GIF, or WebP stickers up to 512 KiB. Uploads are kept in private storage and served only to members of their room.

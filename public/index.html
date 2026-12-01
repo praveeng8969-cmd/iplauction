@@ -53,6 +53,7 @@
     <form id="room-lookup" class="room-lookup" hidden>
       <label for="join-code">Six-digit room code</label><div><input id="join-code" type="text" inputmode="numeric" maxlength="6" pattern="[0-9]{6}" placeholder="123456" autocomplete="off" required><button type="submit" class="secondary">Find room</button></div>
     </form>
+    <button id="watch-room" class="secondary" type="button" hidden>Watch as spectator</button>
     <div id="room-team-area">
       <label class="guest-name" for="guest-name">Your name<input id="guest-name" maxlength="30" autocomplete="nickname" placeholder="Enter your name" required></label>
       <h3>Choose your franchise</h3><div id="room-team-picker" class="team-picker"></div>
@@ -128,6 +129,7 @@
     </div>
   </section>
 </main>
+<dialog id="trade-showcase" aria-label="Completed trade"><div id="trade-showcase-content"></div><button type="button" id="trade-showcase-close" class="secondary">Continue</button></dialog>
 <div class="sale-screen" id="sale-screen" role="status" aria-live="polite" hidden>
   <div class="sale-spotlight"></div>
   <div class="sale-streaks" aria-hidden="true"><i></i><i></i><i></i></div>
@@ -164,7 +166,8 @@
     </div>
     <label class="setting-toggle" id="mystery-setting"><input type="checkbox" name="mystery"><span><strong>Mystery lots</strong><small>Three surprise players are revealed when their lots close.</small></span></label>
     <label class="setting-toggle"><input type="checkbox" name="bonus"><span><strong>Variety bonus</strong><small>Earn ₹5 Cr once when your squad covers three roles.</small></span></label>
-    <p>Each franchise can sign up to 15 players.</p><button class="primary" type="submit">Save settings</button>
+    <div class="settings-row"><label>Maximum squad size<select name="squad"><option value="13">13 players</option><option value="14">14 players</option><option value="15" selected>15 players</option></select></label></div>
+    <button class="primary" type="submit">Save settings</button>
   </form>
 </dialog>
 <dialog id="finish-request-dialog" aria-labelledby="finish-request-title">
@@ -184,7 +187,8 @@
 </dialog>
 <dialog id="trades-dialog" aria-labelledby="trades-title">
   <div class="dialog-heading"><h2 id="trades-title">Trade players</h2><button type="button" class="icon-button close" aria-label="Close trades">×</button></div>
-  <p id="trades-status"></p>
+  <div class="trade-heading-status"><p id="trades-status"></p><progress id="trade-meter" aria-label="Completed trades" max="2" value="0"></progress></div>
+  <ol class="trade-steps" aria-label="Trade process"><li>Request</li><li>Counter</li><li>Approve</li></ol>
   <form id="trade-form" class="trade-form" hidden>
     <label>Trade with<select name="team" required></select></label>
     <label>Request from their squad<select name="take" required></select></label>
@@ -208,11 +212,15 @@
   <p class="results-method">Player ratings 60% · Lineup composition 40%</p>
   <button class="secondary" id="finished-player-ratings" type="button">View all player ratings</button>
   <p id="no-winner" class="result-reason" hidden>No team fielded an eligible lineup.</p>
-  <div id="results-list" aria-label="Final standings"></div>
-  <div id="results-team" tabindex="-1"></div>
+  <div id="results-podium" class="results-podium" aria-label="Top three teams"></div>
+  <div class="results-grid">
+    <section class="results-ranking" aria-label="Final standings"><h3>Standings</h3><div id="results-list"></div></section>
+    <div id="results-team" tabindex="-1"></div>
+  </div>
 </dialog>
 <dialog id="podium-dialog" aria-label="Auction awards">
   <div class="podium-glow" aria-hidden="true"></div>
+  <div class="podium-flare" aria-hidden="true"></div>
   <div id="podium-confetti" aria-hidden="true"></div>
   <button class="secondary" id="skip-podium" type="button" autofocus>Skip to results</button>
   <div id="podium-card" aria-live="polite"></div>

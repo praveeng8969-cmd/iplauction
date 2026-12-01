@@ -57,7 +57,7 @@ export function playerAt(room,lot=room.lot) {
 }
 export const lotBase = room => playerAt(room)?.[3] ?? room.base;
 export const lotDuration = room => (room.settings?.seconds ?? duration / 1000) * 1000;
-export const squadLimit = () => maxSquad;
+export const squadLimit = room => room?.settings?.squad ?? maxSquad;
 export const mysteryLot = (room, lot = room.lot) => Boolean(room.reauctionStart == null && !orderedPool(room) && room.settings?.mystery && [4, 9, 14].includes(lot));
 
 export function roleGroup(label) {
@@ -201,7 +201,7 @@ export function advance(room, now) {
       return true;
     }
     const activeTeams = room.mode === 'online' ? Object.keys(room.seats) : teams.map(([team]) => team);
-    const full = activeTeams.every(team => roster(room,team).length >= maxSquad);
+    const full = activeTeams.every(team => roster(room,team).length >= squadLimit(room));
     if (!full && room.lot < lotCount(room) - 1) {
       room.lot++;
       startLot(room,now);
@@ -244,7 +244,7 @@ export function practiceBid(room, now, random = Math.random) {
   const choices = teams.filter(([team], index) => {
     if (team === room.host || team === room.lead) return false;
     const limit = lotBase(room) + 50 + (index * 83 + room.lot * 111) % 525;
-    return next <= limit && next <= balance(room,team) && roster(room,team).length < maxSquad;
+    return next <= limit && next <= balance(room,team) && roster(room,team).length < squadLimit(room);
   });
   if (!choices.length) return false;
   return !bid(room,choices[Math.floor(random()*choices.length)][0],next,now);

@@ -39,6 +39,7 @@ let toastTimer;
 let clockOffset = 0;
 let seenChat = 0;
 let renderedChat = null;
+const sendingChat = new Map();
 let poolPage = 1;
 let poolRendered = null;
 let report = 'feed';
@@ -62,6 +63,8 @@ let bidRipple;
 let panelOpen = false;
 let standings = [];
 let ceremonyTimer;
+let tradeShowcaseTimer;
+let tradeShowcaseDelay;
 let reactionTimer;
 let finalTeam;
 let roomIsHost = false;
@@ -134,9 +137,10 @@ function renderStage() {
   if (status === 'review') {
     $('stage').innerHTML = '<div class="stage-board lobby-stage"><h2>Review your squad</h2>' +
       '<p class="player-meta">' + room.confirmed.length + ' of ' + Object.keys(room.seats).length + ' managers confirmed</p>' +
-      '<p class="stage-note">Pick your playing XI and Impact Player to unlock the results.</p>' +
-      '<button id="stage-trades" class="secondary" type="button">Trade players</button></div>';
-    $('stage-trades').onclick = () => openRoomDialog('trades-dialog',renderTrades);
+      '<p class="stage-note">' + (myId ? 'Pick your playing XI and Impact Player to unlock the results.' :
+        'Results open after all managers confirm their lineups.') + '</p>' +
+      (myId ? '<button id="stage-trades" class="secondary" type="button">Trade players</button>' : '') + '</div>';
+    if (myId) $('stage-trades').onclick = () => openRoomDialog('trades-dialog',renderTrades);
     return;
   }
 
@@ -290,7 +294,9 @@ function renderResultTeam() {
     return ratedPlayerRow(player,duties,rating,format(price));
   };
   const breakdown = result.compositionParts.map(([label,points,max]) =>
-    '<div><dt>' + label + '</dt><dd>' + points.toFixed(2) + ' / ' + max.toFixed(2) + '</dd></div>').join('');
+    '<div><dt>' + label + '</dt><dd>' + points.toFixed(2) + ' / ' + max.toFixed(2) +
+    '</dd><progress aria-label="' + label + '" value="' + points + '" max="' + max + '"></progress></div>').join('');
+  $('results-team').style.setProperty('--team',team[2]);
   $('results-team').innerHTML = '<div class="result-team-title" ' + color(team) + '>' + crest(team) +
     '<div><h3>' + team[1] + '</h3><p>' + resultStatus(result) + ' · ' + roster(room,result.id).length +
     ' signed · ' + result.overseas + ' overseas in selection</p></div></div>' +
@@ -313,6 +319,14 @@ function openResults(id = standings[0]?.id) {
   if (room.status !== 'finished' || !id) return;
   finalTeam = id;
   $('no-winner').hidden = standings.some(entry => entry.rank);
+  const top = standings.filter(result => result.rank && result.rank <= 3);
+  $('results-podium').hidden = !top.length;
+  $('results-podium').innerHTML = top.map(result => {
+    const team = teamById[result.id];
+    return '<button type="button" class="result-medal" data-result-team="' + result.id +
+      '" data-place="' + result.rank + '" ' + color(team) + '><span>' + placement[result.rank-1] + '</span>' +
+      crest(team) + '<strong>' + team[1] + '</strong><b>' + result.score.toFixed(2) + ' <small>/ 10</small></b></button>';
+  }).join('');
   $('results-list').innerHTML = standings.map(result => {
     const team = teamById[result.id];
     return '<button class="rank-team" type="button" data-result-team="' + result.id + '" aria-pressed="' +
@@ -330,6 +344,7 @@ function openResults(id = standings[0]?.id) {
 function resetResults() {
   clearTimeout(ceremonyTimer);
   clearTimeout(reactionTimer);
+  closeTradeShowcase();
   standings = [];
   $('auction-reaction').hidden = true;
   for (const id of ['results-dialog','podium-dialog']) {
@@ -382,7 +397,7 @@ function playPodium() {
     const team = teamById[result.id];
     dialog.dataset.phase = 'reveal';
     dialog.style.setProperty('--podium-team',team[2]);
-    confetti.innerHTML = Array.from({length:result.rank === 1 ? 42 : result.rank === 2 ? 25 : 16},(_,i) =>
+    confetti.innerHTML = Array.from({length:result.rank === 1 ? 56 : result.rank === 2 ? 34 : 24},(_,i) =>
       '<i style="--x:' + (i * 37 % 100) + '%;--delay:' + (i % 13) * 88 +
       'ms;--drift:' + ((i % 7) - 3)*24 + 'px;--tilt:' + (i * 101 % 360) + 'deg"></i>').join('');
     card.innerHTML = '<div class="podium-entry"><p>' + placement[result.rank-1] + '</p><div class="podium-award">' +
@@ -416,12 +431,43 @@ function reaction(emoji,copy) {
 function lotReaction(event) {
   if (event?.kind === 'unsold') reaction('🦗','Even the crickets passed');
   if (event?.kind === 'bonus') reaction('🧾','The accountant approves');
-  if (event?.kind === 'sold') {
-    if (roster(room,event.team).length === squadLimit(room)) reaction('🧳','Squad full. Suitcase closed');
-    else if (event.price === playerAt(room,event.lot)?.[3]) reaction('🛒','Straight to the bargain bin');
-    else if (event.price >= 1500) reaction('💸','Somebody call the accountant');
-  }
+
 }
+
+function closeTradeShowcase() {
+  clearTimeout(tradeShowcaseTimer);
+  clearTimeout(tradeShowcaseDelay);
+  const dialog = $('trade-showcase');
+  if (dialog.open) dialog.close();
+}
+
+function tradePlayerCard(team,player,caption) {
+  return '<div class="trade-player-card" ' + color(team) + '>' + crest(team) + '<div><small>' + caption +
+    '</small><strong>' + (player?.[0] ?? 'Player') + '</strong><span>' + team[1] + '</span></div></div>';
+}
+
+function showCompletedTrade(entry) {
+  if ($('auction-shell').hidden) return;
+  const from = teamById[entry.team];
+  const to = teamById[entry.with];
+  if (!from || !to) return;
+  closeTradeShowcase();
+  const dialog = $('trade-showcase');
+  dialog.style.setProperty('--trade-from',from[2]);
+  dialog.style.setProperty('--trade-to',to[2]);
+  $('trade-showcase-content').innerHTML = '<div class="trade-burst" aria-hidden="true"></div>' +
+    '<div class="trade-showcase-copy"><span class="trade-confirm-mark" aria-hidden="true">✓</span><h2>Trade complete</h2>' +
+    '<div class="trade-matchup">' + tradePlayerCard(from,playerAt(room,entry.lot),'Receives') +
+    '<span class="trade-swap-symbol" aria-hidden="true">⇄</span>' +
+    tradePlayerCard(to,playerAt(room,entry.otherLot),'Receives') + '</div><p>' +
+    tradeCashLabel(entry.price,entry.team,entry.with) + '</p></div>';
+  if ($('trades-dialog').open && [entry.team,entry.with].includes(myId)) dialog.showModal();
+  else dialog.show();
+  sound('result');
+  tradeShowcaseTimer = setTimeout(closeTradeShowcase,4000);
+}
+
+$('trade-showcase-close').onclick = closeTradeShowcase;
 
 function upcomingPlayers() {
   if (room.finishRequested || ['review','finished'].includes(room.status)) return [];
@@ -573,60 +619,104 @@ function syncNavigation() {
   $('chat-open-unread').hidden = !shared() || room.chatId <= seenChat;
 }
 
+function chatRow(entry) {
+  const team = teamById[entry.team];
+  const row = document.createElement('div');
+  row.className = 'chat-message';
+  row.style.setProperty('--team',team[2]);
+  row.insertAdjacentHTML('afterbegin',crest(team));
+  const content = document.createElement('div');
+  content.className = 'chat-content';
+  const name = document.createElement('strong');
+  name.textContent = entry.name + ' · ' + team[1];
+  content.append(name);
+  const reaction = Object.hasOwn(stickers,entry.sticker) ? stickers[entry.sticker] : null;
+  if (reaction) {
+    const element = document.createElement('span');
+    element.className = 'chat-reaction';
+    element.setAttribute('role','img');
+    element.setAttribute('aria-label',reaction[1]);
+    element.textContent = reaction[0];
+    content.append(element);
+  } else if (typeof entry.gif === 'string' && giphyIdPattern.test(entry.gif)) {
+    const image = document.createElement('img');
+    image.className = 'chat-sticker';
+    const still = entry.gifStill === true;
+    image.src = gifMedia(entry.gif,still || reducedMotion.matches ? '200w_s.gif' : '200w.gif');
+    image.alt = (still ? 'GIPHY picture from ' : 'GIPHY reaction from ') + entry.name;
+    image.referrerPolicy = 'no-referrer';
+    image.loading = entry.clientId && sendingChat.has(entry.clientId) ? 'eager' : 'lazy';
+    content.append(image);
+  } else if (entry.image && /^[a-f0-9-]{36}$/.test(entry.image)) {
+    const image = document.createElement('img');
+    image.className = 'chat-sticker';
+    image.src = '/api/rooms/' + room.code + '/stickers/' + entry.image;
+    image.alt = 'Sticker from ' + entry.name;
+    image.loading = 'lazy';
+    content.append(image);
+  } else {
+    const text = document.createElement('p');
+    text.textContent = entry.message;
+    content.append(text);
+  }
+  row.append(content);
+  const status = document.createElement('button');
+  status.type = 'button';
+  status.className = 'chat-delivery';
+  status.hidden = true;
+  content.append(status);
+  return row;
+}
+
 function renderChat() {
-  const key = room.code + ':' + room.chatId;
+  const confirmed = room.chat;
+  for (const entry of confirmed) if (entry.team === myId && entry.clientId) sendingChat.delete(entry.clientId);
+  const merged = [...confirmed,...sendingChat.values()]
+    .sort((a,b) => (a.id ?? Infinity) - (b.id ?? Infinity));
+  const key = room.code + ':' + room.chatId + ':' + merged.filter(entry => entry.clientId)
+    .map(entry => entry.clientId + ':' + (entry.delivery ?? entry.id)).join(',');
   if (key === renderedChat) return;
+  const preserveNodes = renderedChat?.startsWith(room.code + ':');
   renderedChat = key;
   const body = $('activity-body');
   const pinned = !body.querySelector('.chat-message') || body.scrollHeight - body.scrollTop - body.clientHeight < 55;
-  if (!room.chat.length) {
+  if (!merged.length) {
     body.innerHTML = '<p class="empty">No messages yet.</p>';
     return;
   }
-  body.replaceChildren(...room.chat.map(entry => {
-    const team = teamById[entry.team];
-    const row = document.createElement('div');
-    row.className = 'chat-message';
-    row.style.setProperty('--team',team[2]);
-    row.insertAdjacentHTML('afterbegin',crest(team));
-    const content = document.createElement('div');
-    content.className = 'chat-content';
-    const name = document.createElement('strong');
-    name.textContent = entry.name + ' · ' + team[1];
-    content.append(name);
-    const reaction = Object.hasOwn(stickers,entry.sticker) ? stickers[entry.sticker] : null;
-    if (reaction) {
-      const element = document.createElement('span');
-      element.className = 'chat-reaction';
-      element.setAttribute('role','img');
-      element.setAttribute('aria-label',reaction[1]);
-      element.textContent = reaction[0];
-      content.append(element);
-    } else if (typeof entry.gif === 'string' && giphyIdPattern.test(entry.gif)) {
-      const image = document.createElement('img');
-      image.className = 'chat-sticker';
-      const still = entry.gifStill === true;
-      image.src = gifMedia(entry.gif,still || reducedMotion.matches ? '200w_s.gif' : '200w.gif');
-      image.alt = (still ? 'GIPHY picture from ' : 'GIPHY reaction from ') + entry.name;
-      image.referrerPolicy = 'no-referrer';
-      image.loading = 'lazy';
-      content.append(image);
-    } else if (entry.image && /^[a-f0-9-]{36}$/.test(entry.image)) {
-      const image = document.createElement('img');
-      image.className = 'chat-sticker';
-      image.src = '/api/rooms/' + room.code + '/stickers/' + entry.image;
-      image.alt = 'Sticker from ' + entry.name;
-      image.loading = 'lazy';
-      content.append(image);
-    } else {
-      const text = document.createElement('p');
-      text.textContent = entry.message;
-      content.append(text);
-    }
-    row.append(content);
-    return row;
-  }));
+  if (!preserveNodes || !body.querySelector('.chat-message')) body.replaceChildren();
+  const existing = new Map([...body.children].map(row => [row.dataset.entry,row]));
+  merged.forEach((entry,index) => {
+    const id = entry.team + ':' + (entry.clientId ?? entry.id);
+    const row = existing.get(id) ?? chatRow(entry);
+    row.dataset.entry = id;
+    const delivery = row.querySelector('.chat-delivery');
+    delivery.hidden = !entry.delivery;
+    delivery.disabled = entry.delivery === 'sending';
+    delivery.textContent = entry.delivery === 'failed' ? 'Retry sending' : 'Sending…';
+    delivery.onclick = () => sendFastChat(entry.payload,entry.clientId);
+    if (body.children[index] !== row) body.insertBefore(row,body.children[index] ?? null);
+    existing.delete(id);
+  });
+  for (const row of existing.values()) row.remove();
   if (pinned) body.scrollTop = body.scrollHeight;
+}
+
+async function sendFastChat(payload,clientId = crypto.randomUUID()) {
+  if (!shared() || !myId) return;
+  const code = room.code;
+  sendingChat.set(clientId,{...payload,clientId,team:myId,name:room.seats[myId],payload,delivery:'sending'});
+  if (tab === 'chat') renderChat();
+  try {
+    const entry = await online.sendChat({...payload,clientId});
+    if (room.code === code && sendingChat.has(clientId)) sendingChat.set(clientId,entry);
+  } catch (error) {
+    if (room.code === code && sendingChat.has(clientId)) {
+      sendingChat.set(clientId,{...sendingChat.get(clientId),delivery:'failed'});
+      notify(error.message);
+    }
+  }
+  if (room.code === code && tab === 'chat') renderChat();
 }
 
 function renderActivity() {
@@ -640,7 +730,8 @@ function renderActivity() {
   $('report-tools').hidden = tab !== 'feed';
   $('feed-tab').setAttribute('aria-pressed',tab === 'feed');
   $('squad-tab').setAttribute('aria-pressed',tab === 'squad');
-  $('chat-form').hidden = !chat;
+  $('squad-tab').hidden = shared() && !myId;
+  $('chat-form').hidden = !chat || !myId;
   if (!chat) {
     closeStickerTray();
     closeGifTray();
@@ -673,6 +764,21 @@ function renderActivity() {
 }
 
 function renderDock() {
+  if (shared() && !myId) {
+    $('my-table').textContent = 'Spectator';
+    $('my-table').style.removeProperty('--team');
+    $('my-stats').textContent = room.status === 'finished' ? 'Auction complete' : 'Watching the auction';
+    $('pass').hidden = true;
+    $('bid').hidden = room.status !== 'finished';
+    $('bid').disabled = room.status !== 'finished';
+    $('bid').dataset.state = 'other';
+    $('bid-label').textContent = 'Results';
+    $('bid-price').hidden = true;
+    $('podium-replay').hidden = !standings.some(entry => entry.rank);
+    return;
+  }
+  $('pass').hidden = false;
+  $('bid').hidden = false;
   const team = teamById[myId];
   const turn = room.status === 'bidding';
   const amount = nextBid(room);
@@ -849,13 +955,14 @@ function tradeCashLabel(cash,from,to) {
 function renderTrades() {
   const count = room.tradeCounts?.[myId] ?? 0;
   const form = $('trade-form');
+  $('trade-meter').value = count;
   const {team} = form.elements;
-  const joined = online.hasActiveRoom();
+  const joined = online.hasActiveRoom() && Boolean(myId);
   const offers = joined ? room.trades ?? [] : [];
   const available = joined && canTrade(room);
   const partners = Object.keys(room.seats).filter(id => id !== myId && roster(room,id).length &&
     (room.tradeCounts?.[id] ?? 0) < tradeLimit);
-  const yourSquad = roster(room,myId);
+  const yourSquad = myId ? roster(room,myId) : [];
   const hasOffer = offers.some(offer => offer.from === myId);
   const status = room.status === 'finished' ? 'Trading is closed because results are open.' :
     !available ? 'Trading opens once the auction starts.' :
@@ -864,6 +971,7 @@ function renderTrades() {
     !yourSquad.length || !partners.length ? 'A swap needs one signed player from each franchise.' :
     'Request a player, then approve the return player chosen by the other manager.';
   $('trades-status').textContent = joined ? count + ' of ' + tradeLimit + ' trades used. ' + status :
+    shared() && !myId ? 'Spectators can watch trades on the auction floor.' :
     'Create or join an auction room to trade players with another franchise.';
   form.hidden = !available || count >= tradeLimit || hasOffer || !yourSquad.length || !partners.length;
   if (!form.hidden) {
@@ -883,9 +991,12 @@ function renderTrades() {
     const title = document.createElement('strong');
     title.textContent = received ? 'Request from ' + franchiseCodes[from] :
       countered ? 'Counteroffer from ' + franchiseCodes[to] : 'Waiting for ' + franchiseCodes[to];
-    const details = document.createElement('p');
-    details.textContent = franchiseCodes[from] + ' requests ' + playerAt(room,take)[0] +
-      (countered ? ' · ' + franchiseCodes[to] + ' requests ' + playerAt(room,give)[0] : '');
+    const details = document.createElement('div');
+    details.className = 'trade-matchup';
+    details.innerHTML = tradePlayerCard(teamById[from],playerAt(room,take),'Requests') +
+      (countered ? '<span class="trade-swap-symbol" aria-hidden="true">⇄</span>' +
+        tradePlayerCard(teamById[to],playerAt(room,give),'Requests') : '');
+    row.dataset.stage = stage;
     row.append(title,details);
 
     function addReply(reply,label,giveValue) {
@@ -907,6 +1018,7 @@ function renderTrades() {
 
     if (countered) {
       const note = document.createElement('p');
+      note.className = 'trade-settlement';
       note.textContent = tradeCashLabel(cash,from,to);
       row.append(note);
       if (!received) addReply('approve','Approve swap');
@@ -948,7 +1060,7 @@ function render() {
   if ($('stats-dialog').open) renderStats();
   if (room.status === 'result') showSale(room.results.at(-1));
   if ($('table-dialog').open) renderTableDialog();
-  $('trades-open').hidden = !shared() || room.status === 'finished';
+  $('trades-open').hidden = !shared() || !myId || room.status === 'finished';
   const incoming = (room.trades ?? []).filter(offer =>
     offer.stage === 'counter' ? offer.from === myId : offer.to === myId).length;
   $('trades-open').textContent = incoming ? 'Trade (' + incoming + ')' : 'Trade';
@@ -972,14 +1084,15 @@ function notify(message) {
   toastTimer = setTimeout(() => $('toast').classList.remove('visible'),2500);
 }
 
-$('results-list').onclick = event => {
+function selectResultTeam(event) {
   const button = event.target.closest('[data-result-team]');
   if (!button) return;
   finalTeam = button.dataset.resultTeam;
-  for (const item of $('results-list').children) item.setAttribute('aria-pressed',item === button);
+  for (const item of $('results-list').children) item.setAttribute('aria-pressed',item.dataset.resultTeam === finalTeam);
   renderResultTeam();
   $('results-team').focus();
-};
+}
+$('results-list').onclick = $('results-podium').onclick = selectResultTeam;
 $('skip-podium').onclick = endPodium;
 $('podium-dialog').addEventListener('cancel',event => {
   event.preventDefault();
@@ -1029,6 +1142,7 @@ $('chat-open').onclick = () => {
   tab = 'chat';
   setPanel(true);
   renderActivity();
+  online.refresh();
 };
 const auctionMenu = $('auction-menu');
 auctionMenu.addEventListener('click',event => {
@@ -1160,7 +1274,7 @@ $('pass').onclick = () => {
 reset();
 
 const online = onlineRooms({
-  crest,notify,
+  crest,notify,isChatOpen:() => tab === 'chat' && !$('auction-shell').hidden,
   onRoom({room:snapshot,team,isHost,clockOffset:offset},changed) {
     clockOffset = offset;
     if (!changed) return;
@@ -1168,6 +1282,7 @@ const online = onlineRooms({
     roomIsHost = isHost;
     if (newRoom) {
       kickTarget = null;
+      sendingChat.clear();
       $('trade-form').reset();
       lineupDraft = [];
       lineupKey = null;
@@ -1198,6 +1313,7 @@ const online = onlineRooms({
     myId = team;
     live = true;
     if (finished) {
+      closeTradeShowcase();
       for (const id of ['finish-dialog','finish-request-dialog','trades-dialog','managers-dialog']) {
         if ($(id).open) $(id).close();
       }
@@ -1205,6 +1321,16 @@ const online = onlineRooms({
     }
     render();
     if (!newRoom && !finished && latest?.n !== previousEvent) lotReaction(latest);
+    if (!newRoom && !finished) {
+      const trade = snapshot.events.find(event => event.kind === 'trade' && event.n > (previousEvent ?? 0));
+      if (trade) {
+        if ($('sale-screen').hidden) showCompletedTrade(trade);
+        else {
+          clearTimeout(tradeShowcaseDelay);
+          tradeShowcaseDelay = setTimeout(() => showCompletedTrade(trade),3950);
+        }
+      }
+    }
     if (finalSale) showSale(room.results.at(-1));
   },
   onPractice() {
@@ -1278,7 +1404,8 @@ $('reaction-grid').replaceChildren(...Object.entries(stickers).map(([id,[emoji,l
   button.setAttribute('aria-label',label);
   button.onclick = async () => {
     button.disabled = true;
-    if (await online.command('chat',{sticker:id})) closeStickerTray();
+    sendFastChat({sticker:id});
+    closeStickerTray();
     button.disabled = false;
   };
   return button;
@@ -1341,16 +1468,11 @@ function showMoreGifs() {
     const caption = document.createElement('span');
     caption.textContent = title;
     button.append(image,caption);
-    button.onclick = async () => {
-      const code = room.code;
-      button.disabled = true;
+    button.onclick = () => {
       const gifStill = separateGifPacks.has(selectedGifCategory) && $('gif-as-picture').checked;
-      const sent = await online.command('chat',gifStill ? {gif:id,gifStill} : {gif:id});
-      button.disabled = false;
-      if (sent && room.code === code && button.isConnected && !$('gif-tray').hidden) {
-        closeGifTray();
-        $('gifs-open').focus();
-      }
+      sendFastChat({gif:id,gifStill});
+      closeGifTray();
+      $('gifs-open').focus();
     };
     return button;
   }));
@@ -1448,16 +1570,13 @@ $('giphy-search').onsubmit = async event => {
     'GIPHY search is unavailable. Browse a category.' : 'No featured matches. Try “laugh”, “cat”, or “dance”.');
 };
 
-$('chat-form').onsubmit = async event => {
+$('chat-form').onsubmit = event => {
   event.preventDefault();
-  const form = event.currentTarget;
   const input = $('chat-message');
   const message = input.value.trim();
-  if (!message || !shared()) return;
-  const submit = form.querySelector('button[type=submit]');
-  submit.disabled = true;
-  if (await online.command('chat',{message}) && input.value.trim() === message) input.value = '';
-  submit.disabled = false;
+  if (!message || !shared() || !myId) return;
+  input.value = '';
+  sendFastChat({message});
   input.focus();
 };
 

@@ -1,14 +1,16 @@
 import { selectedXI } from '../public/scoring.js';
 import { giphyIdPattern, stickers } from '../public/stickers.js';
-import { duration, teams, poolFor, lotCount, orderedPool, playerAt, lotBase, mysteryLot, makeRoom, restoreSetOrder, startLot, addEvent, bid, advance, balance, roster, squadLimit, tradeLimit, finishAuction, requestFinish, canRequestFinish, canTrade, hasOpenBid } from '../public/game.js';
+import { duration, teams, poolFor, lotCount, orderedPool, playerAt, lotBase, mysteryLot, makeRoom, restoreSetOrder, startLot, addEvent, bid, advance, balance, roster, squadLimit, maxSquad, tradeLimit, finishAuction, requestFinish, canRequestFinish, canTrade, hasOpenBid } from '../public/game.js';
 
 export const roomCode = /^\d{6}$/;
-export const defaults = {seconds:duration / 1000,purse:12000,mystery:false,bonus:true};
+export const defaults = {seconds:duration / 1000,purse:12000,mystery:false,bonus:true,squad:maxSquad};
 export const json = (data,status=200) => Response.json(data,{
   status,headers:{'Cache-Control':'no-store','X-Content-Type-Options':'nosniff'}
 });
 const error = (message,status=400) => json({error:message},status);
 const knownTeam = id => teams.some(([team]) => team === id);
+const isSpectator = (room,user) => (room.spectators ?? []).includes(user.subject);
+const clientChatId = /^[a-f0-9-]{36}$/;
 const getTeam = (room,user) => Object.keys(room.members).find(team => room.members[team] === user.subject);
 
 function lockedLineups(room) {
@@ -22,7 +24,7 @@ function tradeOffers(room) {
 
 function snapshot(room,user) {
   if (room.status === 'waiting') restoreSetOrder(room);
-  const {owner,members,order,kicked,lotBids,trades,lineups,...shared} = room;
+  const {owner,members,order,kicked,lotBids,trades,lineups,spectators,...shared} = room;
   const team = getTeam(room,user);
   const activeLots = !room.finishRequested && !['finished','review'].includes(room.status);
   const upcomingStart = room.status === 'waiting' ? 0 : room.lot+1;
@@ -46,15 +48,16 @@ function snapshot(room,user) {
   if (room.status === 'review') shared.confirmed = lockedLineups(room);
   const visibleLineups = room.status === 'finished' ? lineups : lineups?.[team] ? {[team]:lineups[team]} : undefined;
   return {room:{...shared,lineups:visibleLineups,catalog,upcoming,trades:myTrades,lotTotal:lotCount(room),base:lotBase(room)},
-    team,isHost:owner === user.subject,serverNow:Date.now()};
+    team:team ?? null,spectator:!team && isSpectator(room,user),isHost:owner === user.subject,serverNow:Date.now()};
 }
 
 function settingsFrom(data) {
   if (!data || typeof data !== 'object') return null;
-  const {seconds,purse,mystery,bonus} = data;
+  const {seconds,purse,mystery,bonus,squad = maxSquad} = data;
   if (![10,15,20,30,45].includes(seconds) || ![8000,10000,12000,15000].includes(purse) ||
     typeof mystery !== 'boolean' || typeof bonus !== 'boolean') return null;
-  return {seconds,purse,mystery,bonus};
+  if (![13,14,15].includes(squad)) return null;
+  return {seconds,purse,mystery,bonus,squad};
 }
 
 function displayName(value) {
@@ -77,9 +80,9 @@ export async function createRoom(store,user,data) {
   return error('A room code could not be assigned. Try again.',503);
 }
 
-export async function roomMembership(store,user,code) {
+export async function roomMembership(store,user,code,allowSpectator = false) {
   const record = await store.load(code);
-  return Boolean(record && getTeam(record.room,user));
+  return Boolean(record && (getTeam(record.room,user) || (allowSpectator && isSpectator(record.room,user))));
 }
 
 function finishIfConfirmed(room) {
@@ -178,6 +181,12 @@ function tradeChange(room,team,command,data) {
 
 function makeChange(room,user,command,data,now) {
   const team = getTeam(room,user);
+  if (command === 'spectate') {
+    if (team || isSpectator(room,user)) return false;
+    if (Object.keys(room.members).length < teams.length) return error('Spectator seats open when all ten franchises are taken.',409);
+    (room.spectators ??= []).push(user.subject);
+    return true;
+  }
   if (command === 'join') {
     if (team) return false;
     if (room.status !== 'waiting') return error('This auction has already started.',409);
@@ -187,6 +196,7 @@ function makeChange(room,user,command,data,now) {
     if (!knownTeam(data.team)) return error('Choose a franchise to join.');
     if (room.members[data.team]) return error('That franchise table is already taken.',409);
     room.members[data.team] = user.subject;
+    if (room.spectators) room.spectators = room.spectators.filter(subject => subject !== user.subject);
     room.seats[data.team] = name;
     addEvent(room,{kind:'join',team:data.team});
     return true;
@@ -198,12 +208,13 @@ function makeChange(room,user,command,data,now) {
     const image = command === 'uploadedSticker' ? data.id : null;
     const gif = typeof data.gif === 'string' && giphyIdPattern.test(data.gif) ? data.gif : null;
     if ((!message && !sticker && !image && !gif) || message.length > 500) return error('Enter a message or choose a sticker.');
-    if (room.chat.some(entry => entry.team === team && now-entry.at < 1200)) {
+    if (room.chat.filter(entry => entry.team === team && now-entry.at < 2000).length >= 4) {
       return error('Wait a moment before sending another message.',429);
     }
     const gifContent = data.gifStill === true ? {gif,gifStill:true} : {gif};
     const content = image ? {image} : sticker ? {sticker} : gif ? gifContent : {message};
-    room.chat.push({id:++room.chatId,team,name:room.seats[team],...content,at:now});
+    const clientId = typeof data.clientId === 'string' && clientChatId.test(data.clientId) ? data.clientId : undefined;
+    room.chat.push({id:++room.chatId,team,name:room.seats[team],...content,at:now,clientId});
     if (room.chat.length > 100) room.chat.shift();
     return true;
   }
@@ -292,13 +303,23 @@ export async function handleRoom(store,user,code,command,data) {
     if (!record) return error('Room code is unavailable.',404);
     const room = record.room;
     if (room.kicked?.includes(user.subject)) return error('The host removed you from this room.',403);
-    if (!getTeam(room,user)) {
-      if (command === 'lookup') {
-        if (room.status !== 'waiting') return error('This room is no longer accepting new teams.',409);
-        return json({code, taken:Object.keys(room.members), settings:room.settings});
-      }
-      if (command !== 'join') return error('Join this room first.',403);
-    } else if (command === 'lookup') return json(snapshot(room,user));
+    const team = getTeam(room,user);
+    const watching = isSpectator(room,user);
+    if (command === 'lookup') {
+      if (team || watching) return json(snapshot(room,user));
+      const taken = Object.keys(room.members);
+      const canSpectate = taken.length === teams.length;
+      if (room.status !== 'waiting' && !canSpectate) return error('This room is no longer accepting new teams.',409);
+      return json({code,taken,canSpectate,settings:room.settings});
+    }
+    if (!team && !['join','spectate'].includes(command) && !(watching && command === 'state')) {
+      return watching ? error('Spectators can watch the room only.',403) : error('Join this room first.',403);
+    }
+    const compactChat = command === 'chat' && typeof data.clientId === 'string' && clientChatId.test(data.clientId);
+    if (compactChat) {
+      const previous = room.chat.find(entry => entry.team === team && entry.clientId === data.clientId);
+      if (previous) return json({entry:previous});
+    }
     const now = Date.now();
     const advanced = advance(room,now);
     const changed = command === 'state' ? false : makeChange(room,user,command,data,now);
@@ -310,7 +331,9 @@ export async function handleRoom(store,user,code,command,data) {
       return json(snapshot(room,user));
     }
     room.revision = record.version + 1;
-    if (await store.save(code,room,record)) return json(snapshot(room,user));
+    if (await store.save(code,room,record)) {
+      return compactChat ? json({entry:room.chat.at(-1)}) : json(snapshot(room,user));
+    }
   }
   return error('The room is busy. Try again.',409);
 }

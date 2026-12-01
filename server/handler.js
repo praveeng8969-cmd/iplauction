@@ -88,7 +88,7 @@ async function roomRequest(request,store,path,method,user) {
   const media = path.match(/^\/api\/rooms\/(\d{6})\/stickers\/([a-f0-9-]{36})$/);
   if (media && method === 'GET') {
     const [,code,id] = media;
-    if (!(await roomMembership(store,user,code))) return json({error:'Join this room first.'},403);
+    if (!(await roomMembership(store,user,code,true))) return json({error:'Join this room first.'},403);
     const image = await store.getSticker(code,id);
     return image ? new Response(image.body,{headers:{
       'Content-Type':image.type,'Cache-Control':'private, max-age=300','X-Content-Type-Options':'nosniff',
@@ -103,7 +103,7 @@ async function roomRequest(request,store,path,method,user) {
     const since = new URL(request.url).searchParams.get('since');
     return handleRoom(store,user,code,command,{since:since !== null && /^\d+$/.test(since) ? Number(since) : null});
   }
-  if (method === 'POST' && ['join','settings','start','bid','chat','pause','resume','finish','confirmFinish','kick','trade','tradeReply'].includes(command)) {
+  if (method === 'POST' && ['join','spectate','settings','start','bid','chat','pause','resume','finish','confirmFinish','kick','trade','tradeReply'].includes(command)) {
     const data = await getBody(request);
     return data ? handleRoom(store,user,code,command,data) : json({error:'Invalid request.'},400);
   }
