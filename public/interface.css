@@ -175,42 +175,152 @@ main#auction-shell.container { grid-template-rows: minmax(0,1fr) auto; padding-t
 .my-stats { gap: 22px; }
 .my-stats strong { font-variant-numeric: tabular-nums; }
 #auction-shell .dock-actions #bid {
-  position: relative; isolation: isolate; overflow: hidden; min-height: 58px;
-  min-width: clamp(135px,23vw,350px); gap: 11px; padding: 5px clamp(10px,1.4vw,19px) 7px;
-  border: 1px solid #5bbaa1; border-bottom: 3px solid #205643; border-radius: 10px;
-  background: #133e35; color: #dbfff0;
-  font-size: clamp(17px,2vw,23px); font-variant-numeric: tabular-nums; font-weight: 850;
-  box-shadow: inset 0 1px #9af3d633,0 3px 8px #030b09a8;
-  transition: transform .14s ease, background-color .14s ease, border-color .14s ease;
+  position: relative;
+  isolation: isolate;
+  overflow: hidden;
+  min-height: 66px;
+  min-width: clamp(135px,23vw,350px);
+  padding: 6px 36px 9px;
+  border: 2px solid #e3bd6b;
+  border-radius: 13px;
+  background: linear-gradient(180deg,#fff1b0 0%,#e9c575 23%,#d7ae5d 42%,#996c29 71%,#684619 100%);
+  color: #fff0bd;
+  box-shadow: 0 3px 0 #50300e, 0 6px 12px #070705ad, inset 0 1px 1px #fff7d0, inset 0 -2px 2px #41230790;
+  text-shadow: 0 2px 0 #6d491a, 0 3px 4px #3b2107ad;
+  font-size: clamp(15px,2vw,22px);
+  font-variant-numeric: tabular-nums;
+  transition: transform .13s ease, box-shadow .18s ease, filter .18s ease;
+  user-select: none;
 }
-#auction-shell .dock-actions #bid[data-state=leading] { background: #102d27; color: #acebd6; border-color: #407f6b; }
+#auction-shell .dock-actions #bid::before,
+#auction-shell .dock-actions #bid::after {
+  content: "";
+  position: absolute;
+  pointer-events: none;
+}
+#auction-shell .dock-actions #bid::before {
+  inset: 2px;
+  z-index: -1;
+  border: 1px dashed #fff0b898;
+  border-radius: 10px;
+  box-shadow: inset 0 0 0 2px #815b27a6;
+}
+#auction-shell .dock-actions #bid::after {
+  inset: 5px 6px auto;
+  height: 45%;
+  z-index: -1;
+  border-radius: 8px 8px 45% 45%;
+  background: linear-gradient(#fff7cc60,#fff4c41a);
+}
+#bid .bid-copy { display: grid; justify-items: center; gap: 3px; line-height: 1.05; }
+#bid[data-state=bidding] #bid-label {
+  font: 800 clamp(25px,3.15vw,36px)/.87 Georgia,serif;
+  letter-spacing: .055em;
+  text-transform: uppercase;
+  color: #422b0e;
+  text-shadow: 0 1px 0 #fff1b9b5;
+}
+#bid-price {
+  color: #fff6d4;
+  font: 760 clamp(12px,1.15vw,16px)/1.1 var(--title);
+  letter-spacing: .035em;
+  text-shadow: 0 1px 2px #372005;
+}
+#auction-shell .dock-actions #bid[data-state=leading] {
+  background: linear-gradient(#9d8a58,#655133 50%,#443019);
+  border-color: #aa8e52;
+}
 #auction-shell .dock-actions #bid:disabled {
-  opacity: 1; background: #17232a; color: #a0b5ba; border-color: #35464d; box-shadow: none;
+  opacity: 1;
+  background: #202632;
+  color: #b6bbc6;
+  border-color: #454956;
+  box-shadow: none;
+  text-shadow: none;
 }
-#auction-shell .dock-actions #bid .bid-stamp {
-  display: grid; place-items: center; flex: none; width: 31px; height: 31px; border-radius: 7px;
-  background: #63d3aa; color: #0b382b; box-shadow: inset 0 1px #d3ffe570;
+#auction-shell .dock-actions #bid:disabled::before,
+#auction-shell .dock-actions #bid:disabled::after { display: none; }
+#auction-shell .dock-actions #bid:focus-visible { outline: 2px solid #fff0b9; outline-offset: 3px; }
+#auction-shell .dock-actions #bid:enabled:active {
+  transform: translateY(2px);
+  filter: saturate(1.18) brightness(.94);
+  box-shadow: 0 1px 0 #50300e, inset 0 3px 9px #48220e99;
 }
-#auction-shell .dock-actions #bid .bid-stamp svg { display: block; width: 18px; height: 18px; }
-#auction-shell .dock-actions #bid:disabled .bid-stamp { background: #304448; color: #acbdc0; }
-#auction-shell .dock-actions #bid:focus-visible { outline-color: #91ebcf; }
-#auction-shell .dock-actions #bid:enabled:active { transform: translateY(2px); filter: none; }
-#auction-shell .dock-actions #bid[aria-busy=true] { cursor: progress; }
-#bid .bid-sweep {
-  pointer-events: none; position: absolute; inset: 0; z-index: -1; opacity: 0;
-  background: linear-gradient(105deg,transparent 29%,#b2ffd480 49%,transparent 70%);
+#bid .bid-ripple {
+  position: absolute;
+  top: 50%;
+  left: 50%;
+  width: 64px;
+  aspect-ratio: 1;
+  border-radius: 50%;
+  opacity: 0;
+  pointer-events: none;
+  box-shadow: 0 0 11px #fff0a9, inset 0 0 9px #fff0a9, 0 0 0 7px #ffdc7a52;
+  border: 1px solid #fff6c4;
 }
+#bid .bid-spinner, #bid .bid-check, #bid .bid-progress { display: none; pointer-events: none; }
+#bid .bid-spinner, #bid .bid-check { position: absolute; right: 11px; }
+#auction-shell .dock-actions #bid[aria-busy=true] { cursor: progress; filter: brightness(.87); }
+#bid[aria-busy=true] .bid-spinner {
+  display: block;
+  width: 18px;
+  height: 18px;
+  border: 2px solid #54381770;
+  border-top-color: #fff5cc;
+  border-radius: 50%;
+  animation: bid-spin .65s linear infinite;
+}
+#bid[aria-busy=true] .bid-progress {
+  display: block;
+  position: absolute;
+  bottom: 5px;
+  inset-inline: 11px;
+  height: 3px;
+  border-radius: 3px;
+  background: #4c2e1699;
+  overflow: hidden;
+}
+#bid .bid-progress::after {
+  content: "";
+  display: block;
+  width: 40%;
+  height: 100%;
+  border-radius: inherit;
+  background: #fff0a9;
+  animation: bid-progress .75s ease-in-out infinite alternate;
+}
+#bid[data-accepted]:not([aria-busy=true]) .bid-check {
+  display: grid;
+  width: 22px;
+  height: 22px;
+  place-items: center;
+  color: #c0ffc1;
+  border: 1px solid #a3eda96e;
+  border-radius: 50%;
+  background: #244c2c;
+  box-shadow: 0 0 10px #b9ff9a58;
+  animation: bid-check .25s ease-out;
+}
+#bid .bid-check svg { display: block; width: 14px; }
+@keyframes bid-spin { to { transform: rotate(1turn); } }
+@keyframes bid-progress { to { transform: translateX(150%); } }
+@keyframes bid-check { from { transform: scale(.65); opacity: .2; } }
 @media (hover:hover) {
-  #auction-shell .dock-actions #bid:enabled:not(:active):hover { background: #1b5144; border-top-color: #a7edd6; }
+  #auction-shell .dock-actions #bid[data-state=bidding]:enabled:not(:active):hover {
+    filter: brightness(1.09);
+    box-shadow: 0 3px 0 #654119, 0 0 20px #f5bc6659, 0 6px 16px #0b0501c4,
+      inset 0 1px 1px #fff9de, inset 0 -2px 2px #41230790;
+  }
 }
 @media (max-width:820px) {
-  #auction-shell .dock-actions #bid { min-width: 0; gap: 7px; }
+  #auction-shell .dock-actions #bid { min-width: 0; min-height: 61px; padding-inline: 30px; }
 }
 @media (max-height:490px) and (orientation:landscape) {
-  #auction-shell .dock-actions #bid { min-height: 54px; }
+  #auction-shell .dock-actions #bid { min-height: 53px; }
 }
 @media (prefers-reduced-motion: reduce) {
   #auction-shell .dock-actions #bid:enabled:active { transform: none; }
+  #bid .bid-spinner, #bid .bid-progress::after, #bid .bid-check { animation: none !important; }
 }
 .dock-actions #pass { min-width: 60px; }
 

@@ -57,6 +57,8 @@ let gifConfig;
 let gifChoices = [];
 let selectedGifCategory = '';
 let bidInFlight = false;
+let bidFeedbackTimer;
+let bidRipple;
 let panelOpen = false;
 let standings = [];
 let ceremonyTimer;
@@ -71,6 +73,7 @@ const shared = () => room.mode === 'online';
 
 function reset() {
   clockOffset = 0;
+  clearBidFeedback();
   saleKey = '';
   leadAnimationKey = '';
   drawnLot = null;
@@ -656,13 +659,15 @@ function renderDock() {
   $('bid').disabled = (!turn && !finished && !review) || (turn && (passed || (room.lead !== myId && amount > balance(room,myId)) || count >= limit));
   const stageLabel = {waiting:'Waiting for host',paused:'Paused',result:'Lot closed'};
   $('podium-replay').hidden = !finished || !standings.some(entry => entry.rank);
-  const state = finished ? 'results' : turn && room.lead === myId ? 'leading' : 'bidding';
-  if ($('bid').dataset.state !== state) {
-    $('bid').dataset.state = state;
-    $('bid-icon').innerHTML = icon(finished ? 'trophy' : 'gavel');
-  }
-  $('bid-label').textContent = finished ? 'Results' : review ? (room.confirmed.includes(myId) ? 'Review confirmations' : 'Confirm squad') : !turn ? stageLabel[room.status] :
-    room.lead === myId ? 'You lead · ' + format(room.price) : count >= limit ? 'Squad full' : amount > balance(room,myId) ? 'Purse too low' : 'Bid ' + format(amount);
+  const button = $('bid');
+  const leading = turn && room.lead === myId;
+  const ready = turn && !leading && !button.disabled;
+  button.dataset.state = leading ? 'leading' : ready ? 'bidding' : 'other';
+  $('bid-label').textContent = finished ? 'Results' : review ? (room.confirmed.includes(myId) ? 'Review confirmations' : 'Confirm squad') :
+    !turn ? stageLabel[room.status] : leading ? 'You lead' : count >= limit ? 'Squad full' :
+    passed ? 'Passed' : amount > balance(room,myId) ? 'Purse too low' : 'Bid';
+  $('bid-price').hidden = !ready && !leading;
+  $('bid-price').textContent = ready || leading ? format(leading ? room.price : amount) : '';
 }
 
 function renderTableDialog() {
@@ -979,19 +984,26 @@ $('sound').onclick = async () => {
   sound('bid');
 };
 
-function animateAcceptedBid(button) {
+function clearBidFeedback() {
+  clearTimeout(bidFeedbackTimer);
+  $('bid').removeAttribute('data-accepted');
+  $('bid-feedback').textContent = '';
+}
+
+function pressBid(button) {
+  clearBidFeedback();
   if (reducedMotion.matches) return;
-  button.querySelector('.bid-stamp').animate([
-    {transform:'rotate(0)'},
-    {transform:'translateY(-3px) rotate(-24deg)',offset:.3},
-    {transform:'translateY(2px) rotate(11deg)',offset:.63},
-    {transform:'rotate(0)'}
-  ],{duration:300,easing:'cubic-bezier(.2,.7,.25,1)'});
-  button.querySelector('.bid-sweep').animate([
-    {transform:'translateX(-100%)',opacity:0},
-    {opacity:.78,offset:.45},
-    {transform:'translateX(100%)',opacity:0}
-  ],{duration:460,easing:'ease-out'});
+  bidRipple?.cancel();
+  bidRipple = button.querySelector('.bid-ripple').animate([
+    {transform:'translate(-50%,-50%) scale(.3)',opacity:.85},
+    {transform:'translate(-50%,-50%) scale(3.6)',opacity:0}
+  ],{duration:560,easing:'cubic-bezier(.12,.55,.24,1)'});
+}
+
+function showAcceptedBid() {
+  $('bid').setAttribute('data-accepted','');
+  $('bid-feedback').textContent = 'Bid accepted.';
+  bidFeedbackTimer = setTimeout(clearBidFeedback,1200);
 }
 
 $('bid').onclick = async event => {
@@ -1003,13 +1015,14 @@ $('bid').onclick = async event => {
     return;
   }
   const button = event.currentTarget;
+  pressBid(button);
   if (shared()) {
     const {code,lot} = room;
     bidInFlight = true;
     button.setAttribute('aria-busy','true');
     try {
       const accepted = await online.command('bid',{lot,amount:nextBid(room)});
-      if (accepted && room.code === code && room.lot === lot && !$('auction-shell').hidden) animateAcceptedBid(button);
+      if (accepted && room.code === code && room.lot === lot && !$('auction-shell').hidden) showAcceptedBid();
     } finally {
       bidInFlight = false;
       button.removeAttribute('aria-busy');
@@ -1022,7 +1035,7 @@ $('bid').onclick = async event => {
   nextBot = Date.now() + 3500;
   sound('bid');
   render();
-  animateAcceptedBid(button);
+  showAcceptedBid();
 };
 $('pass').onclick = () => {
   if (!shared()) startClock();
@@ -1048,7 +1061,10 @@ const online = onlineRooms({
       setPanel(false);
       seenChat = snapshot.chatId;
     }
-    if (newRoom || snapshot.lot !== room.lot) passed = false;
+    if (newRoom || snapshot.lot !== room.lot) {
+      passed = false;
+      clearBidFeedback();
+    }
     const latest = snapshot.events[0];
     const previousEvent = room.events[0]?.n;
     if (!newRoom && latest && latest.n !== previousEvent) {
