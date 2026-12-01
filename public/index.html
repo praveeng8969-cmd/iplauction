@@ -17,7 +17,7 @@
     <div class="wordmark"><span class="logo" aria-hidden="true"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"><path d="m14 7 3 3M8 13l3 3m-2-2 5-5m-7 2 6-6 3 3-6 6zm6 6 6-6-3-3-6 6zm-1-3 7 7M3 21h9"/></svg></span><span>The Auction Floor</span></div>
     <section id="room-bar" class="room-bar" aria-label="Online room controls" hidden>
       <div class="room-bar-info"><strong id="room-code-view" aria-label="Room code"></strong><span id="room-seats"></span></div>
-      <div class="room-bar-options"><button id="share-room" class="secondary" aria-haspopup="dialog">Invite</button><button class="primary" id="host-action" hidden></button><button class="secondary" id="finish-auction" hidden>Finish</button></div>
+      <div class="room-bar-options"><button id="share-room" class="secondary" aria-haspopup="dialog">Invite</button><button class="primary" id="host-action" hidden></button><button class="secondary" id="finish-auction" hidden>Confirm finish</button></div>
     </section>
     <nav class="top-actions" aria-label="Auction navigation">
       <button id="panel-toggle" type="button" class="secondary" aria-pressed="false" hidden>Players</button>
@@ -30,6 +30,8 @@
           <button class="text-button" id="podium-replay" hidden>Replay podium</button>
           <button class="text-button" id="sound" aria-pressed="false">Sound off</button>
           <button class="text-button" id="restart" hidden>New auction</button>
+          <button class="text-button" id="trades-open" aria-haspopup="dialog" hidden>Trade players</button>
+          <button class="text-button" id="managers-open" aria-haspopup="dialog" hidden>Manage players</button>
           <button class="text-button" id="settings-open" hidden>Room settings</button>
         </div>
       </details>
@@ -154,13 +156,35 @@
     </div>
     <label class="setting-toggle" id="mystery-setting"><input type="checkbox" name="mystery"><span><strong>Mystery lots</strong><small>Three surprise players are revealed when their lots close.</small></span></label>
     <label class="setting-toggle"><input type="checkbox" name="bonus"><span><strong>Variety bonus</strong><small>Earn ₹5 Cr once when your squad covers three roles.</small></span></label>
-    <p>Each franchise can sign up to 13 players.</p><button class="primary" type="submit">Save settings</button>
+    <p>Each franchise can sign up to 15 players.</p><button class="primary" type="submit">Save settings</button>
   </form>
 </dialog>
 <dialog id="finish-dialog" aria-labelledby="finish-title">
-  <div class="dialog-heading"><h2 id="finish-title">Finish the auction?</h2><button class="icon-button close" aria-label="Cancel finishing">×</button></div>
-  <p>Any leading bid on the paused lot will be awarded. Then every enrolled team can see the final standings and XI breakdowns. Teams with fewer than 11 players are eliminated.</p>
-  <button class="primary" id="confirm-finish">Finish and show scores</button>
+  <div class="dialog-heading"><h2 id="finish-title">Confirm your squad</h2><button type="button" class="icon-button close" aria-label="Close finish confirmation">×</button></div>
+  <p>Results unlock when every manager confirms. A completed trade clears all confirmations. Open offers close when results unlock.</p>
+  <ul class="manager-list" id="finish-managers"></ul>
+  <button class="primary" id="confirm-finish" type="button">Confirm and finish</button>
+</dialog>
+<dialog id="trades-dialog" aria-labelledby="trades-title">
+  <div class="dialog-heading"><h2 id="trades-title">Trade players</h2><button type="button" class="icon-button close" aria-label="Close trades">×</button></div>
+  <p id="trades-status"></p>
+  <form id="trade-form" class="trade-form" hidden>
+    <label>Trade with<select name="team" required></select></label>
+    <label>Offer from your squad<select name="give" required></select></label>
+    <label>Request from their squad<select name="take" required></select></label>
+    <p id="trade-cash" class="trade-cash" role="status"></p>
+    <button class="primary" type="submit">Send offer</button>
+  </form>
+  <div id="trade-offers"></div>
+</dialog>
+<dialog id="managers-dialog" aria-labelledby="managers-title">
+  <div class="dialog-heading"><h2 id="managers-title">Manage players</h2><button type="button" class="icon-button close" aria-label="Close player management">×</button></div>
+  <ul class="manager-list" id="manager-seats"></ul>
+  <div id="kick-prompt" hidden>
+    <p id="kick-message"></p>
+    <button class="primary" id="kick-confirm" type="button">Remove manager</button>
+    <button class="secondary" id="kick-cancel" type="button">Cancel</button>
+  </div>
 </dialog>
 <dialog id="results-dialog" aria-labelledby="results-title">
   <div class="dialog-heading"><h2 id="results-title">Auction results</h2><button class="icon-button close" aria-label="Close results">×</button></div>

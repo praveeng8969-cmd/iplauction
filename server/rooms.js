@@ -1,5 +1,5 @@
 import { giphyIdPattern, stickers } from '../public/stickers.js';
-import { duration, teams, poolFor, lotCount, orderedPool, playerAt, lotBase, mysteryLot, makeRoom, restoreSetOrder, startLot, addEvent, bid, advance } from '../public/game.js';
+import { duration, teams, poolFor, lotCount, orderedPool, playerAt, lotBase, mysteryLot, makeRoom, restoreSetOrder, startLot, addEvent, bid, advance, balance, roster, tradeLimit, finishAuction } from '../public/game.js';
 
 export const roomCode = /^\d{6}$/;
 export const defaults = {seconds:duration / 1000,purse:12000,mystery:false,bonus:true};
@@ -12,20 +12,29 @@ const getTeam = (room,user) => Object.keys(room.members).find(team => room.membe
 
 function snapshot(room,user) {
   if (room.status === 'waiting') restoreSetOrder(room);
-  const {owner,members,order,...shared} = room;
+  const {owner,members,order,kicked,lotBids,trades,...shared} = room;
+  const team = getTeam(room,user);
+  const activeLots = !['finished','review'].includes(room.status);
   const upcomingStart = room.status === 'waiting' ? 0 : room.lot+1;
   const upcoming = [];
-  if (room.order && room.status !== 'finished') {
+  if (room.order && activeLots) {
     for (let index=upcomingStart;index<lotCount(room);index++) {
       upcoming.push({lot:index,player:mysteryLot(room,index) ? null : playerAt(room,index)});
     }
   }
   const catalog = Object.fromEntries(room.results.map(({lot}) => [lot,playerAt(room,lot)]));
+  for (const {lot,kind} of room.events) {
+    if (Number.isInteger(lot) && (['sold','unsold'].includes(kind) || (!mysteryLot(room,lot) && lot <= room.lot))) {
+      catalog[lot] = playerAt(room,lot);
+    }
+  }
   if (room.status !== 'waiting' && !mysteryLot(room)) catalog[room.lot] = playerAt(room);
-  if (room.status !== 'waiting' && room.status !== 'finished' && room.lot + 1 < lotCount(room) && !mysteryLot(room,room.lot + 1)) {
+  if (room.status !== 'waiting' && activeLots && room.lot + 1 < lotCount(room) && !mysteryLot(room,room.lot + 1)) {
     catalog[room.lot + 1] = playerAt(room,room.lot + 1);
   }
-  return {room:{...shared,catalog,upcoming,base:lotBase(room)}, team:getTeam(room,user), isHost:owner === user.subject, serverNow:Date.now()};
+  const myTrades = (trades ?? []).filter(offer => offer.from === team || offer.to === team);
+  return {room:{...shared,catalog,upcoming,trades:myTrades,lotTotal:lotCount(room),base:lotBase(room)},
+    team,isHost:owner === user.subject,serverNow:Date.now()};
 }
 
 function settingsFrom(data) {
@@ -61,6 +70,89 @@ export async function roomMembership(store,user,code) {
   return Boolean(record && getTeam(record.room,user));
 }
 
+function finishIfConfirmed(room) {
+  if (Object.keys(room.seats).every(team => room.confirmed.includes(team))) {
+    room.trades = [];
+    finishAuction(room);
+  }
+}
+
+function resetConfirmations(room) {
+  room.confirmed = [];
+  room.squadVersion = (room.squadVersion ?? 0) + 1;
+}
+
+function kickManager(room,team) {
+  if (room.status === 'finished') return error('This auction has finished.',409);
+  if (!knownTeam(team) || team === room.host || !Object.hasOwn(room.members,team)) {
+    return error('Choose a seated manager other than the host.');
+  }
+  (room.kicked ??= []).push(room.members[team]);
+  delete room.members[team];
+  delete room.seats[team];
+  room.trades = (room.trades ?? []).filter(offer => offer.from !== team && offer.to !== team);
+  if (room.status === 'review') resetConfirmations(room);
+  const openLot = room.status === 'bidding' || (room.status === 'paused' && room.pause?.phase === 'bidding');
+  if (openLot && room.lead === team) {
+    const bids = room.lotBids ?? room.events.filter(event => event.kind === 'bid' && event.lot === room.lot).reverse();
+    const previous = bids.findLast(bid => Object.hasOwn(room.members,bid.team));
+    room.lead = previous?.team ?? null;
+    room.price = previous?.price ?? 0;
+    room.raised = previous ? [previous.team] : [];
+  }
+  addEvent(room,{kind:'kick',team});
+  return true;
+}
+
+function tradeChange(room,team,command,data) {
+  if (room.status !== 'review') return error('Trades open after the bidding rounds.',409);
+  const offers = room.trades ?? [];
+  if (command === 'tradeReply' && ['decline','cancel'].includes(data.reply)) {
+    const offer = offers.find(item => item.id === data.id);
+    if (!offer || (data.reply === 'decline' ? offer.to : offer.from) !== team) return error('Trade offer is unavailable.',409);
+    room.trades = offers.filter(item => item !== offer);
+    return true;
+  }
+  const proposed = command === 'trade';
+  const offer = proposed
+    ? {from:team,to:data.team,give:data.give,take:data.take}
+    : offers.find(item => item.id === data.id && item.to === team && data.reply === 'accept');
+  if (!offer) return error('Trade offer is unavailable.',409);
+  const {from,to,give,take} = offer;
+  if (!knownTeam(to) || !Object.hasOwn(room.members,to) || !Object.hasOwn(room.members,from) || from === to) {
+    return error('Choose another active franchise.');
+  }
+  const counts = room.tradeCounts ?? {};
+  if ((counts[from] ?? 0) >= tradeLimit || (counts[to] ?? 0) >= tradeLimit) {
+    return error('Each franchise can complete only two trades.',409);
+  }
+  const outgoing = roster(room,from).find(entry => entry.lot === give);
+  const incoming = roster(room,to).find(entry => entry.lot === take);
+  if (!outgoing || !incoming) return error('One of those players is no longer available.',409);
+  const cash = incoming.price - outgoing.price;
+  const next = {
+    ...room,
+    tradeOwners:{...room.tradeOwners,[give]:to,[take]:from},
+    tradeCash:{...room.tradeCash,[from]:(room.tradeCash?.[from] ?? 0)-cash,[to]:(room.tradeCash?.[to] ?? 0)+cash}
+  };
+  if (balance(next,from) < 0 || balance(next,to) < 0) {
+    return error('A franchise would exceed its purse after the swap and any variety bonus change.',409);
+  }
+  if (proposed) {
+    if (offers.some(item => item.from === from)) return error('Cancel your open offer before making another.',409);
+    room.trades = [...offers,{...offer,cash,id:crypto.randomUUID()}];
+    return true;
+  }
+
+  Object.assign(room,{tradeOwners:next.tradeOwners,tradeCash:next.tradeCash,
+    tradeCounts:{...counts,[from]:(counts[from] ?? 0)+1,[to]:(counts[to] ?? 0)+1}});
+  resetConfirmations(room);
+  room.trades = offers.filter(item => ![give,take].includes(item.give) && ![give,take].includes(item.take) &&
+    (room.tradeCounts[item.from] ?? 0) < tradeLimit && (room.tradeCounts[item.to] ?? 0) < tradeLimit);
+  addEvent(room,{kind:'trade',team:from,with:to,lot:take,otherLot:give,price:cash});
+  return true;
+}
+
 function makeChange(room,user,command,data,now) {
   const team = getTeam(room,user);
   if (command === 'join') {
@@ -92,13 +184,23 @@ function makeChange(room,user,command,data,now) {
     if (room.chat.length > 100) room.chat.shift();
     return true;
   }
+  if (command === 'confirmFinish') {
+    if (room.status !== 'review') return error('Confirm after the bidding rounds.',409);
+    if (data.version !== (room.squadVersion ?? 0)) return error('Squads changed. Review the latest squads before confirming.',409);
+    if (room.confirmed.includes(team)) return false;
+    room.confirmed.push(team);
+    finishIfConfirmed(room);
+    return true;
+  }
+  if (command === 'trade' || command === 'tradeReply') return tradeChange(room,team,command,data);
   if (command === 'bid') {
     if (data.lot !== room.lot) return error('This lot has already closed.',409);
     const problem = bid(room,team,data.amount,now);
     return problem ? error(problem,409) : true;
   }
-  if (!['settings','start','pause','resume','finish'].includes(command)) return error('Unknown room action.',404);
+  if (!['settings','start','pause','resume','kick'].includes(command)) return error('Unknown room action.',404);
   if (user.subject !== room.owner) return error('Only the room host can do that.',403);
+  if (command === 'kick') return kickManager(room,data.team);
   if (command === 'settings') {
     if (room.status !== 'waiting') return error('Settings are locked after the auction starts.',409);
     const settings = settingsFrom(data);
@@ -118,20 +220,6 @@ function makeChange(room,user,command,data,now) {
     }
     restoreSetOrder(room);
     startLot(room,now);
-    return true;
-  }
-  if (command === 'finish') {
-    if (room.status !== 'paused') return error('Pause the auction before finishing it.',409);
-    if (room.pause?.phase === 'bidding' && room.lead) {
-      room.status = 'bidding';
-      room.deadline = now;
-      advance(room,now);
-    }
-    room.status = 'finished';
-    room.deadline = null;
-    room.nextAt = null;
-    delete room.pause;
-    addEvent(room,{kind:'finish'});
     return true;
   }
   if (command === 'pause') {
@@ -158,6 +246,7 @@ export async function handleRoom(store,user,code,command,data) {
     const record = await store.load(code);
     if (!record) return error('Room code is unavailable.',404);
     const room = record.room;
+    if (room.kicked?.includes(user.subject)) return error('The host removed you from this room.',403);
     if (!getTeam(room,user)) {
       if (command === 'lookup') {
         if (room.status !== 'waiting') return error('This room is no longer accepting new teams.',409);

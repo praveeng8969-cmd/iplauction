@@ -281,3 +281,36 @@ dialog { background: #151d28; border-color: #455168; }
 @media (max-height:520px) and (orientation:portrait) {
   #auction-shell .hall { min-height: 276px; }
 }
+
+.trade-form:not([hidden]) {
+  display: grid;
+  gap: 12px;
+  margin: 16px 0;
+}
+.trade-form label {
+  display: grid;
+  gap: 5px;
+  color: var(--muted);
+}
+.trade-form select {
+  min-width: 0;
+  width: 100%;
+  padding: 10px;
+  border: 1px solid var(--edge);
+  border-radius: 8px;
+  background: #111923;
+  color: var(--ink);
+}
+.trade-cash { margin: 0; }
+.manager-list { list-style: none; padding: 0; }
+.manager-list li, .trade-offer { border-bottom: 1px solid var(--edge); padding: 10px 0; }
+.manager-list li {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  gap: 12px;
+  overflow-wrap: anywhere;
+}
+.trade-offer p { margin: 6px 0; }
+.trade-offer button, #kick-prompt button { margin: 4px 8px 4px 0; }
+#kick-prompt { padding-top: 4px; }

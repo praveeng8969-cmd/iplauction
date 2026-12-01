@@ -71,10 +71,12 @@ export function onlineRooms({onRoom,onPractice,notify,crest}) {
       (room.status === 'waiting' && seated < 2 ? ' · 2 to start' : '');
     $('settings-open').hidden = !isHost || room.status !== 'waiting';
     $('host-action').disabled = room.status === 'waiting' && Object.keys(room.seats).length < 2;
-    $('finish-auction').hidden = !isHost || room.status !== 'paused';
-    $('host-action').hidden = !isHost || room.status === 'finished';
+    $('finish-auction').hidden = room.status !== 'review';
+    const confirmed = room.confirmed?.includes(active.team);
+    $('finish-auction').textContent = confirmed ? 'Confirmed' : 'Confirm finish';
     const actions = {waiting:['Start auction','start'],bidding:['Pause','pause'],result:['Pause','pause'],paused:['Resume','resume']};
     const action = actions[room.status];
+    $('host-action').hidden = !isHost || !action;
     if (action) {
       $('host-action').textContent = action[0];
       $('host-action').dataset.command = action[1];
@@ -121,8 +123,14 @@ export function onlineRooms({onRoom,onPractice,notify,crest}) {
     } catch (error) {
       if (active?.room.code === code) {
         if (error.status === 403 || error.status === 404) {
-          $('room-seats').textContent = 'Room unavailable';
-          notify('This room could not be reopened. Return home to enter another room.');
+          active = null;
+          document.querySelectorAll('dialog[open]').forEach(dialog => dialog.close());
+          try {
+            localStorage.setItem(storageKey,JSON.stringify(recentRooms().filter(room => room.code !== code)));
+          } catch {}
+          renderBar();
+          await open();
+          showStatus(error.message);
           return;
         }
         failedPolls++;
@@ -309,13 +317,6 @@ export function onlineRooms({onRoom,onPractice,notify,crest}) {
   $('back-practice').onclick = goPractice;
   $('resume-room').onclick = () => { if (active) enter(active); };
   $('host-action').onclick = event => command(event.currentTarget.dataset.command);
-  $('finish-auction').onclick = () => $('finish-dialog').showModal();
-  $('confirm-finish').onclick = async event => {
-    const button = event.currentTarget;
-    button.disabled = true;
-    if (await command('finish')) $('finish-dialog').close();
-    button.disabled = false;
-  };
   $('share-room').onclick = () => $('invite-dialog').showModal();
   $('copy-invite').onclick = async () => {
     try {

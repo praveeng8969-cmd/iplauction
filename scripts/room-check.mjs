@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict';
 import { localDatabase } from './database.mjs';
 import worker from '../dist/server/index.js';
-import { advance, bid as placeBid, currentPool, lotCount, makeRoom, nextBid, playerAt, players, squadLimit, teams } from '../public/game.js';
+import { advance, balance, roster, bid as placeBid, currentPool, lotCount, makeRoom, nextBid, playerAt, players, squadLimit, teams } from '../public/game.js';
 
 import { gifCategories, featuredGifs, giphySearchResults } from '../public/gifs.js';
 import { bestXI, finalStandings, auctionHighlights, playerRating, playerRatingParts, iplMarketPrice } from '../public/scoring.js';
@@ -39,8 +39,8 @@ assert.equal(room.status,'waiting');
 assert.equal(room.settings.seconds,10);
 for (const key of ['owner','members','order']) assert.ok(!(key in room));
 const lobbyOrder = room.upcoming.map(({player}) => player[0]);
-assert.equal(lobbyOrder.length,250);
-assert.equal(new Set(lobbyOrder).size,250);
+assert.equal(lobbyOrder.length,180);
+assert.equal(new Set(lobbyOrder).size,180);
 assert.deepEqual([...lobbyOrder].sort(),players.map(([name]) => name).sort());
 assert.deepEqual(room.upcoming.map(({player}) => player[5]),players.map(player => player[5]));
 const path = '/api/rooms/' + room.code;
@@ -75,7 +75,8 @@ const bid = {lot:0,amount:nextBid(started.room)};
 const bids = await Promise.all([call(path+'/bid',{cookie:host,data:bid}),call(path+'/bid',{cookie:guestCookie,data:bid})]);
 assert.deepEqual(bids.map(response => response.status).sort(),[200,409]);
 const acceptedBid = await bids.find(response => response.ok).json();
-assert.equal(acceptedBid.room.deadline,started.room.deadline+2000);
+assert.ok(acceptedBid.room.deadline >= started.room.deadline);
+assert.ok(acceptedBid.room.deadline <= acceptedBid.serverNow+10000);
 const updated = await (await call(watching,{cookie:guestCookie})).json();
 assert.equal(updated.room.revision,acceptedBid.room.revision);
 assert.equal(updated.room.deadline,acceptedBid.room.deadline);
@@ -115,18 +116,27 @@ for (const [team] of teams.slice(1)) {
 assert.equal((await call(joinPath,{cookie:outsider,data:{team:'CHE',name:'Eleventh player'}})).status,409);
 const fullState = await (await call('/api/rooms/'+full.room.code,{cookie:host})).json();
 assert.equal(Object.keys(fullState.room.seats).length,10);
-assert.equal(lotCount(room),250);
-for (let set=1;set<=10;set++) {
+assert.equal(lotCount(room),180);
+for (let set=1;set<=18;set++) {
   const label = 'Set ' + String(set).padStart(2,'0');
-  assert.equal(players.filter(player => player[5] === label).length,25);
+  const group = players.filter(player => player[5] === label);
+  assert.equal(group.length,10);
+  const expected = [{BAT:7,WK:3},{AR:10},{FAST:7,SPIN:3}][(set-1)%3];
+  for (const [role,count] of Object.entries(expected)) assert.equal(group.filter(player => player[7] === role).length,count);
+  if (set > 3) {
+    for (const role of Object.keys(expected)) {
+      const earlier = players.filter(player => player[5] === 'Set '+String(set-3).padStart(2,'0') && player[7] === role);
+      assert.ok(Math.max(...group.filter(player => player[7] === role).map(playerRating)) <= Math.min(...earlier.map(playerRating)));
+    }
+  }
 }
 assert.equal(started.room.pool,currentPool);
-assert.notDeepEqual(full.room.upcoming.slice(0,25).map(({player}) => player[0]),lobbyOrder.slice(0,25));
+assert.notDeepEqual(full.room.upcoming.slice(0,10).map(({player}) => player[0]),lobbyOrder.slice(0,10));
 assert.deepEqual(fullState.room.upcoming,full.room.upcoming);
 const fullPath = '/api/rooms/'+full.room.code;
 const fullRecord = await env.DB.prepare('SELECT state FROM rooms WHERE code = ?').bind(full.room.code).first();
 const previouslyShuffled = JSON.parse(fullRecord.state);
-previouslyShuffled.order.push(...previouslyShuffled.order.splice(0,25));
+previouslyShuffled.order.push(...previouslyShuffled.order.splice(0,10));
 await env.DB.prepare('UPDATE rooms SET state = ? WHERE code = ?').bind(JSON.stringify(previouslyShuffled),full.room.code).run();
 const regrouped = (await (await call(fullPath,{cookie:host})).json()).room;
 assert.deepEqual(regrouped.upcoming,full.room.upcoming);
@@ -134,10 +144,9 @@ const regroupedStart = (await (await call(fullPath+'/start',{cookie:host,data:{}
 assert.deepEqual([playerAt(regroupedStart),...regroupedStart.upcoming.map(({player}) => player)],
   full.room.upcoming.map(({player}) => player));
 
-assert.equal(players[2][3],150);
-assert.equal(players[15][7],'WK');
-assert.equal(players[245][8],'RR');
-assert.equal(new Set(players.map(player => player[0])).size,250);
+assert.ok(players.some(player => player[0] === 'Andre Russell'));
+assert.ok(players.every(player => player[6]?.[0] > 0 && !player[7].startsWith('U')));
+assert.equal(new Set(players.map(player => player[0])).size,180);
 const clockRoom = makeRoom('900902','practice','CHE','Host',10000);
 assert.equal(new Set(clockRoom.order).size,players.length);
 assert.deepEqual(clockRoom.order.map(index => players[index][5]),players.map(player => player[5]));
@@ -148,11 +157,12 @@ const eightSecondsLeft = originalDeadline - 8000;
 assert.equal(placeBid(clockRoom,'CHE',nextBid(clockRoom),eightSecondsLeft),undefined);
 assert.equal(clockRoom.deadline-eightSecondsLeft,10000);
 assert.match(placeBid(clockRoom,'CHE',nextBid(clockRoom),eightSecondsLeft),/already leads/);
-assert.equal(clockRoom.deadline,originalDeadline+2000);
-assert.equal(placeBid(clockRoom,'MUM',nextBid(clockRoom),clockRoom.deadline-1),undefined);
-assert.equal(clockRoom.deadline,originalDeadline+4000);
+assert.equal(clockRoom.deadline,eightSecondsLeft+10000);
+const lateBidAt = clockRoom.deadline-1;
+assert.equal(placeBid(clockRoom,'MUM',nextBid(clockRoom),lateBidAt),undefined);
+assert.equal(clockRoom.deadline,lateBidAt+5001);
 assert.match(placeBid(clockRoom,'CHE',nextBid(clockRoom),clockRoom.deadline),/closed/);
-assert.equal(clockRoom.deadline,originalDeadline+4000);
+assert.equal(clockRoom.deadline,lateBidAt+5001);
 const closeAt = clockRoom.deadline;
 assert.equal(advance(clockRoom,closeAt),true);
 assert.equal(clockRoom.nextAt,closeAt+4200);
@@ -199,9 +209,110 @@ assert.equal(gifHistory.at(-1).gif,afterDark[0].id);
 assert.equal(gifHistory.at(-1).gifStill,true);
 assert.equal(auctionHighlights(room).highest.team,'CHE');
 assert.equal(auctionHighlights(room).best.team,'CHE');
-assert.equal(squadLimit(room),13);
-assert.equal((await call(path+'/pause',{cookie:host,data:{}})).status,200);
-assert.equal((await (await call(path+'/finish',{cookie:host,data:{}})).json()).room.status,'finished');
+assert.equal(squadLimit(room),15);
+assert.equal((await call(path+'/confirmFinish',{cookie:host,data:{}})).status,409);
+assert.equal((await call(path+'/trade',{cookie:host,data:{team:'MUM',give:0,take:1}})).status,409);
+assert.equal((await call(path+'/join',{cookie:outsider,data:{team:'KOL',name:'Guest 2'}})).status,409);
+
+const tradeHost = await guest();
+const tradeGuest = await guest();
+const tradeObserver = await guest();
+const {room:tradeLobby} = await (await call('/api/rooms',{cookie:tradeHost,data:{team:'CHE',name:'Swap host'}})).json();
+const tradePath = '/api/rooms/'+tradeLobby.code;
+const action = (command,cookie,data={}) => call(tradePath+'/'+command,{cookie,data});
+const confirm = (cookie,version) => action('confirmFinish',cookie,{version});
+assert.equal((await action('join',tradeGuest,{team:'MUM',name:'Swap guest'})).status,200);
+assert.equal((await action('join',tradeObserver,{team:'KOL',name:'Observer'})).status,200);
+assert.equal((await action('kick',tradeGuest,{team:'KOL'})).status,403);
+assert.equal((await action('kick',tradeHost,{team:'CHE'})).status,400);
+const tradeState = await (await action('start',tradeHost)).json();
+const loaded = await env.DB.prepare('SELECT state FROM rooms WHERE code = ?').bind(tradeLobby.code).first();
+const seeded = JSON.parse(loaded.state);
+const saveTrade = state => env.DB.prepare('UPDATE rooms SET state = ? WHERE code = ?').bind(JSON.stringify(state),tradeLobby.code).run();
+Object.assign(seeded,{
+  lot:179,status:'bidding',deadline:Date.now()-10,lead:null,price:0,
+  results:[{lot:0,team:'CHE',price:1000},{lot:1,team:'MUM',price:1200},{lot:2,team:'CHE',price:1100},
+    {lot:3,team:'MUM',price:1100},{lot:4,team:null,price:0}]
+});
+await saveTrade(seeded);
+let status = (await (await call(tradePath,{cookie:tradeHost})).json()).room;
+assert.equal(status.status,'result');
+async function skipScene() {
+  const {state} = await env.DB.prepare('SELECT state FROM rooms WHERE code = ?').bind(tradeLobby.code).first();
+  const next = JSON.parse(state);
+  next.nextAt = Date.now()-1;
+  await saveTrade(next);
+  return (await (await call(tradePath,{cookie:tradeHost})).json()).room;
+}
+status = await skipScene();
+assert.equal(status.lot,180);
+assert.equal(status.reauctionStart,180);
+assert.equal(lotCount(status),182);
+assert.deepEqual(playerAt(status),tradeState.room.upcoming[3].player);
+assert.deepEqual(playerAt(status,181),tradeState.room.upcoming[178].player);
+const soldAgain = (await (await action('bid',tradeHost,{lot:180,amount:nextBid(status)})).json()).room;
+assert.equal(soldAgain.lead,'CHE');
+async function timeoutLot() {
+  const {state} = await env.DB.prepare('SELECT state FROM rooms WHERE code = ?').bind(tradeLobby.code).first();
+  const ending = JSON.parse(state);
+  ending.deadline = Date.now()-1;
+  await saveTrade(ending);
+  return (await (await call(tradePath,{cookie:tradeHost})).json()).room;
+}
+status = await timeoutLot();
+assert.equal(status.results.some(entry => entry.lot === 4),false);
+assert.equal(status.results.find(entry => entry.lot === 180).team,'CHE');
+status = await skipScene();
+assert.equal(status.lot,181);
+status = await timeoutLot();
+assert.equal(status.results.some(entry => entry.lot === 179),false);
+assert.equal(status.results.filter(entry => !entry.team).length,1);
+status = await skipScene();
+assert.equal(status.status,'review');
+assert.deepEqual(status.upcoming,[]);
+assert.deepEqual(finalStandings(status),[]);
+assert.deepEqual(status.confirmed,[]);
+
+const hostPurse = balance(status,'CHE');
+const guestPurse = balance(status,'MUM');
+let offer = (await (await action('trade',tradeHost,{team:'MUM',give:0,take:1})).json()).room.trades[0];
+assert.equal(offer.cash,200);
+assert.deepEqual((await (await call(tradePath,{cookie:tradeObserver})).json()).room.trades,[]);
+assert.equal((await action('tradeReply',tradeObserver,{id:offer.id,reply:'accept'})).status,409);
+assert.equal((await action('tradeReply',tradeHost,{id:offer.id,reply:'accept'})).status,409);
+assert.equal((await confirm(tradeHost,0)).status,200);
+status = (await (await action('tradeReply',tradeGuest,{id:offer.id,reply:'accept'})).json()).room;
+assert.deepEqual(status.confirmed,[]);
+assert.equal((await confirm(tradeHost,0)).status,409);
+assert.equal(status.results[0].team,'CHE');
+assert.ok(roster(status,'MUM').some(entry => entry.lot === 0));
+assert.ok(roster(status,'CHE').some(entry => entry.lot === 1));
+const initialBalanceDiff = balance(status,'CHE') - hostPurse;
+assert.ok([-200,-5200,4800].includes(initialBalanceDiff));
+assert.ok([200,-4800,5200].includes(balance(status,'MUM') - guestPurse));
+assert.equal(status.tradeCash.CHE,-200);
+assert.equal(status.tradeCash.MUM,200);
+assert.deepEqual(status.tradeCounts,{CHE:1,MUM:1});
+
+offer = (await (await action('trade',tradeHost,{team:'MUM',give:1,take:0})).json()).room.trades[0];
+assert.equal(offer.cash,-200);
+status = (await (await action('tradeReply',tradeGuest,{id:offer.id,reply:'accept'})).json()).room;
+assert.deepEqual(status.tradeCounts,{CHE:2,MUM:2});
+assert.equal(balance(status,'CHE'),hostPurse);
+assert.equal(balance(status,'MUM'),guestPurse);
+assert.equal((await action('trade',tradeHost,{team:'MUM',give:0,take:1})).status,409);
+assert.equal((await action('kick',tradeHost,{team:'KOL'})).status,200);
+assert.equal((await call(tradePath,{cookie:tradeObserver})).status,403);
+assert.equal((await confirm(tradeObserver,3)).status,403);
+status = (await (await confirm(tradeHost,3)).json()).room;
+assert.equal(status.status,'review');
+assert.deepEqual(status.confirmed,['CHE']);
+status = (await (await confirm(tradeHost,3)).json()).room;
+assert.equal(status.status,'review');
+status = (await (await confirm(tradeGuest,3)).json()).room;
+assert.equal(status.status,'finished');
+assert.deepEqual(status.confirmed,['CHE','MUM']);
+assert.equal((await action('kick',tradeHost,{team:'MUM'})).status,409);
 
 const player = name => players.find(entry => entry[0] === name);
 const kohli = player('Virat Kohli');
@@ -229,7 +340,7 @@ const fixed = [
   ...players.filter(([ ,country,role]) => country === 'India' && role === 'Wicketkeeper').slice(0,1),
   ...players.filter(([ ,country,role]) => country === 'India' && role === 'Batter').slice(0,4),
   ...players.filter(([ ,country,role]) => country === 'India' && role.toLowerCase().includes('bowler')).slice(0,5),
-  ...players.filter(([ ,country,role]) => country === 'India' && role === 'All-rounder').slice(0,3),
+  ...players.filter(([ ,country,role]) => country === 'India' && role === 'All-rounder').slice(0,5),
 ];
 gradeRoom.results = fixed.map((player,index) => ({lot:gradeRoom.order.indexOf(players.indexOf(player)),team:'CHE',price:100,index}));
 const lineup = bestXI(gradeRoom,'CHE');
@@ -272,5 +383,5 @@ const image = await call(mediaPath+'/stickers/'+imageId,{cookie:host});
 assert.equal(image.headers.get('content-type'),'image/png');
 assert.deepEqual(new Uint8Array(await image.arrayBuffer()),png);
 assert.equal((await call(mediaPath+'/stickers/'+imageId,{cookie:outsider})).status,403);
-console.log('Passed 250-player pool, shuffle within scheduled sets, counter-bid timing, sale and value awards, squad cap and XI scoring.');
-console.log('Passed guest sessions, room capacity, chat and private sticker uploads, bid concurrency and same-device recovery.');
+console.log('Passed 180-player pool, shuffle within scheduled sets, counter-bid timing, sale and value awards, squad cap and XI scoring.');
+console.log('Passed guest sessions, room capacity, chat and private sticker uploads, bid concurrency, unsold replay, two-trade limit, kicking and unanimous finish.');

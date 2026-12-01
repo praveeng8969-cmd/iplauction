@@ -1,4 +1,4 @@
-import { teams, poolFor, lotCount, lotSet, playerCategory, duration, lotDuration, lotBase, mysteryLot, playerAt, squadLimit, earnedBonus, format, makeRoom, balance, roster, nextBid, bid, advance, practiceBid } from './game.js';
+import { teams, poolFor, lotCount, lotSet, playerCategory, duration, lotDuration, lotBase, mysteryLot, playerAt, squadLimit, tradeLimit, earnedBonus, format, makeRoom, balance, roster, nextBid, bid, advance, practiceBid } from './game.js';
 import { onlineRooms } from './rooms.js';
 import { giphyIdPattern, stickers, stickerLimit } from './stickers.js';
 import { featuredGifs, gifCategories, separateGifPacks, gifMedia, giphySearchResults } from './gifs.js';
@@ -62,6 +62,9 @@ let standings = [];
 let ceremonyTimer;
 let reactionTimer;
 let finalTeam;
+let roomIsHost = false;
+let kickTarget;
+let tradeFormKey;
 const shared = () => room.mode === 'online';
 
 function reset() {
@@ -107,7 +110,7 @@ function sound(kind) {
 function renderStage() {
   const status = room.status;
   const liveBid = live && status === 'bidding';
-  const copy = {waiting:'Lobby',finished:'Complete',result:'Lot closed',paused:'Paused',bidding:liveBid ? 'Live bidding' : 'Ready'};
+  const copy = {waiting:'Lobby',finished:'Complete',result:'Lot closed',paused:'Paused',review:'Squad review',bidding:liveBid ? 'Live bidding' : 'Ready'};
   const indicator = $('live');
   indicator.dataset.state = liveBid ? 'live' : status;
   indicator.textContent = copy[status];
@@ -118,6 +121,15 @@ function renderStage() {
       '<p class="player-meta">' + seats + ' of ' + teams.length + ' franchises seated</p>' +
       '<p class="stage-note">' + (seats < 2 ? 'Invite one more manager to start bidding.' :
         'Bidding begins when the host starts the auction.') + '</p></div>';
+    return;
+  }
+
+  if (status === 'review') {
+    $('stage').innerHTML = '<div class="stage-board lobby-stage"><h2>Review your squad</h2>' +
+      '<p class="player-meta">' + room.confirmed.length + ' of ' + Object.keys(room.seats).length + ' managers confirmed</p>' +
+      '<p class="stage-note">Make any final trades, then confirm to unlock the results.</p>' +
+      '<button id="stage-trades" class="secondary" type="button">Trade players</button></div>';
+    $('stage-trades').onclick = () => openRoomDialog('trades-dialog',renderTrades);
     return;
   }
 
@@ -136,7 +148,9 @@ function renderStage() {
   const closed = status === 'result';
   const meta = player ? [country,role,player[8] ? 'Prev. ' + player[8] : ''].filter(Boolean).join(' · ') :
     'Revealed when this lot closes';
-  const lot = 'Lot ' + (room.lot + 1) + ' / ' + lotCount(room);
+  const inReplay = room.reauctionStart != null && room.lot >= room.reauctionStart;
+  const roundStart = inReplay ? room.reauctionStart : 0;
+  const lot = 'Lot ' + (room.lot + 1 - roundStart) + ' / ' + (lotCount(room) - roundStart);
   const category = [lotSet(room,room.lot,player),player?.[7] && playerCategory(player)].filter(Boolean).join(' · ');
   const price = team ? format(room.price) : closed ? 'Unsold' : base;
   const priceLabel = closed ? team ? 'Sold for' : 'Result' : team ? 'Current bid' : 'Opening bid';
@@ -231,7 +245,12 @@ function feedItem(entry) {
     bid: [team?.[1] + ' bids ' + format(entry.price),player],
     sold: [player + ' sold to ' + team?.[1],format(entry.price)],
     unsold: [player + ' went unsold','No bids received'],
-    finish: ['Auction complete','All lots have closed']
+    kick: [team?.[1] + ' manager removed','Removed by the room host'],
+    reauction: ['Unsold round','Previously unsold players return once'],
+    review: ['Bidding complete','Trade players and confirm your squads'],
+    trade: [team?.[1] + ' trades with ' + teamById[entry.with]?.[1],
+      (playerAt(room,entry.otherLot)?.[0] ?? '') + ' ↔ ' + player + (entry.price ? ' · ' + format(Math.abs(entry.price)) + ' in cash' : '')],
+    finish: ['Auction complete','Results unlocked']
   }[entry.kind];
   return '<div class="feed-row"' + (team ? ' ' + color(team) : '') + '><span class="mark">' +
     (team ? crest(team) : icon('gavel')) + '</span><div><strong>' + copy[0] + '</strong><small>' + copy[1] + '</small></div></div>';
@@ -368,12 +387,12 @@ function lotReaction(event) {
 }
 
 function upcomingSchedule() {
-  if (room.status === 'finished') return [];
-  if (room.upcoming?.length) return room.upcoming;
+  if (['review','finished'].includes(room.status)) return [];
+  if (room.upcoming) return room.upcoming;
   const start = room.status === 'waiting' ? 0 : room.lot+1;
-  return poolFor(room).slice(start).map((fallback,index) => {
+  return Array.from({length:lotCount(room)-start},(_,index) => {
     const lot = start+index;
-    return {lot,player:mysteryLot(room,lot) ? null : playerAt(room,lot) ?? fallback};
+    return {lot,player:mysteryLot(room,lot) ? null : playerAt(room,lot)};
   });
 }
 
@@ -391,7 +410,7 @@ function renderPool(resetScroll = false) {
     (player?.[0] ?? 'Mystery player').toLowerCase().includes(query));
   const pageSize = 25;
   poolPage = Math.min(poolPage,Math.max(1,Math.ceil(rows.length/pageSize)));
-  const key = [room.code,room.status === 'finished',start,query,poolPage].join(':');
+  const key = [room.code,['review','finished'].includes(room.status),room.reauctionStart,start,query,poolPage].join(':');
   if (key === poolRendered) return;
   poolRendered = key;
   const current = rows.slice((poolPage-1)*pageSize,poolPage*pageSize);
@@ -612,7 +631,7 @@ function renderActivity() {
   } else {
     $('upcoming').innerHTML = next
       ? '<small>UP NEXT</small><strong>' + next[0] + '</strong><span>' + format(next[3]) + '</span>'
-      : '<small>PLAYER POOL</small><strong>' + (room.status === 'finished' ? 'All lots closed' : 'Final lot on stage') + '</strong>';
+      : '<small>PLAYER POOL</small><strong>' + (['review','finished'].includes(room.status) ? 'All lots closed' : 'Final lot on stage') + '</strong>';
   }
 }
 
@@ -628,7 +647,8 @@ function renderDock() {
   $('my-stats').innerHTML = stat('Purse',format(balance(room,myId))) + stat('Squad',count + ' / ' + limit);
   $('pass').disabled = !turn || passed || room.lead === myId;
   $('pass').textContent = passed ? 'Passed' : 'Pass';
-  $('bid').disabled = (!turn && !finished) || (turn && (passed || (room.lead !== myId && amount > balance(room,myId)) || count >= limit));
+  const review = room.status === 'review';
+  $('bid').disabled = (!turn && !finished && !review) || (turn && (passed || (room.lead !== myId && amount > balance(room,myId)) || count >= limit));
   const stageLabel = {waiting:'Waiting for host',paused:'Paused',result:'Lot closed'};
   $('podium-replay').hidden = !finished || !standings.some(entry => entry.rank);
   const state = finished ? 'results' : turn && room.lead === myId ? 'leading' : 'bidding';
@@ -636,7 +656,7 @@ function renderDock() {
     $('bid').dataset.state = state;
     $('bid-icon').innerHTML = icon(finished ? 'trophy' : 'gavel');
   }
-  $('bid-label').textContent = finished ? 'Results' : !turn ? stageLabel[room.status] :
+  $('bid-label').textContent = finished ? 'Results' : review ? (room.confirmed.includes(myId) ? 'Review confirmations' : 'Confirm squad') : !turn ? stageLabel[room.status] :
     room.lead === myId ? 'You lead · ' + format(room.price) : count >= limit ? 'Squad full' : amount > balance(room,myId) ? 'Purse too low' : 'Bid ' + format(amount);
 }
 
@@ -654,6 +674,134 @@ function renderTableDialog() {
       ? '<button id="table-results" class="secondary" type="button">View final XI and score</button>' : '');
 }
 
+function openRoomDialog(id,renderDialog) {
+  $('auction-menu').open = false;
+  renderDialog();
+  $(id).showModal();
+}
+
+function managerRows(list,createControl) {
+  list.replaceChildren(...Object.entries(room.seats).map(([team,name]) => {
+    const row = document.createElement('li');
+    const label = document.createElement('span');
+    label.textContent = franchiseCodes[team] + ' · ' + name;
+    row.append(label);
+    const control = createControl(team);
+    if (control) row.append(control);
+    return row;
+  }));
+}
+
+function renderFinish() {
+  managerRows($('finish-managers'),team => {
+    const label = document.createElement('strong');
+    label.textContent = room.confirmed.includes(team) ? 'Confirmed' : 'Waiting';
+    return label;
+  });
+  const confirmed = room.confirmed.includes(myId);
+  $('confirm-finish').disabled = confirmed;
+  $('confirm-finish').textContent = confirmed ? 'Waiting for other managers' : 'Confirm my squad';
+}
+
+function renderManagers() {
+  managerRows($('manager-seats'),team => {
+    if (team === myId) return null;
+    const button = document.createElement('button');
+    button.className = 'secondary';
+    button.type = 'button';
+    button.textContent = 'Remove';
+    button.onclick = () => {
+      kickTarget = team;
+      renderManagers();
+    };
+    return button;
+  });
+  if (!Object.hasOwn(room.seats,kickTarget ?? '')) kickTarget = null;
+  $('kick-prompt').hidden = !kickTarget;
+  if (kickTarget) {
+    $('kick-message').textContent = 'Remove ' + room.seats[kickTarget] + ' from ' + teamById[kickTarget][1] + '?';
+  }
+}
+
+function setTradeOptions(select,placeholder,options) {
+  if (select.options.length === options.length + 1 && options.every(([label,value],index) => {
+    const option = select.options[index+1];
+    return option.value === String(value) && option.text === label;
+  })) return;
+  const previous = select.value;
+  select.replaceChildren(new Option(placeholder,''),...options.map(([label,value]) => new Option(label,value)));
+  if (options.some(([,value]) => String(value) === previous)) select.value = previous;
+}
+
+function syncTradeForm() {
+  const form = $('trade-form');
+  const {team,give,take} = form.elements;
+  const getOptions = id => roster(room,id).map(({lot,price}) => [playerAt(room,lot)[0] + ' · ' + format(price),lot]);
+  const options = getOptions(team.value);
+  const key = JSON.stringify([room.code,team.value,options]);
+  if (key !== tradeFormKey) {
+    tradeFormKey = key;
+    setTradeOptions(take,'Choose player',options);
+  }
+  const outgoing = roster(room,myId).find(({lot}) => String(lot) === give.value);
+  const incoming = roster(room,team.value).find(({lot}) => String(lot) === take.value);
+  const cash = incoming && outgoing ? incoming.price - outgoing.price : 0;
+  $('trade-cash').textContent = !incoming || !outgoing ? '' :
+    cash === 0 ? 'Equal winning bids. No cash needed.' :
+    (cash > 0 ? 'You pay ' : franchiseCodes[team.value] + ' pays ') + format(Math.abs(cash)) + ' from the purse.';
+  form.querySelector('button[type=submit]').disabled = !incoming || !outgoing;
+}
+
+function renderTrades() {
+  const count = room.tradeCounts?.[myId] ?? 0;
+  const form = $('trade-form');
+  const {team,give} = form.elements;
+  const offers = room.trades ?? [];
+  const available = room.status === 'review';
+  const partners = Object.keys(room.seats).filter(id => id !== myId && roster(room,id).length &&
+    (room.tradeCounts?.[id] ?? 0) < tradeLimit);
+  const yourSquad = roster(room,myId);
+  const hasOffer = offers.some(offer => offer.from === myId);
+  const status = !available ? 'Trading opens after both bidding rounds.' :
+    count >= tradeLimit ? 'You have used both trades.' :
+    hasOffer ? 'You have an open offer. Cancel it to make another.' :
+    !yourSquad.length || !partners.length ? 'A swap needs one signed player from each franchise.' :
+    'Swap one player each. The team receiving the higher-priced player pays the difference.';
+  $('trades-status').textContent = count + ' of ' + tradeLimit + ' trades used. ' + status;
+  form.hidden = !available || count >= tradeLimit || hasOffer || !yourSquad.length || !partners.length;
+  if (!form.hidden) {
+    setTradeOptions(team,'Choose franchise',partners.map(id => [teamById[id][1],id]));
+    setTradeOptions(give,'Choose player',yourSquad.map(({lot,price}) => [playerAt(room,lot)[0] + ' · ' + format(price),lot]));
+    syncTradeForm();
+  }
+
+  $('trade-offers').replaceChildren(...offers.map(({id,from,to,give,take,cash}) => {
+    const received = to === myId;
+    const row = document.createElement('div');
+    row.className = 'trade-offer';
+    const title = document.createElement('strong');
+    title.textContent = received ? 'Offer from ' + franchiseCodes[from] : 'Offer to ' + franchiseCodes[to];
+    const details = document.createElement('p');
+    details.textContent = franchiseCodes[from] + ' gives ' + playerAt(room,give)[0] + ' · ' +
+      franchiseCodes[to] + ' gives ' + playerAt(room,take)[0] +
+      (cash ? ' · ' + franchiseCodes[cash > 0 ? from : to] + ' pays ' + format(Math.abs(cash)) : '');
+    row.append(title,details);
+    for (const reply of received ? ['accept','decline'] : ['cancel']) {
+      const button = document.createElement('button');
+      button.type = 'button';
+      button.className = reply === 'accept' ? 'primary' : 'secondary';
+      button.textContent = reply[0].toUpperCase() + reply.slice(1);
+      button.onclick = async () => {
+        button.disabled = true;
+        if (await online.command('tradeReply',{id,reply}) && reply === 'accept') notify('Trade completed.');
+        button.disabled = false;
+      };
+      row.append(button);
+    }
+    return row;
+  }));
+}
+
 function render() {
   renderStage();
   renderLotDraw();
@@ -664,6 +812,11 @@ function render() {
   if ($('stats-dialog').open) renderStats();
   if (room.status === 'result') showSale(room.results.at(-1));
   if ($('table-dialog').open) renderTableDialog();
+  $('trades-open').hidden = !shared() || room.status === 'finished';
+  $('managers-open').hidden = !shared() || !roomIsHost || room.status === 'finished';
+  if ($('trades-dialog').open) renderTrades();
+  if ($('managers-dialog').open) renderManagers();
+  if ($('finish-dialog').open && room.status === 'review') renderFinish();
 }
 
 function notify(message) {
@@ -815,6 +968,7 @@ function animateAcceptedBid(button) {
 
 $('bid').onclick = async event => {
   if (room.status === 'finished') return openResults();
+  if (room.status === 'review') return openRoomDialog('finish-dialog',renderFinish);
   if (bidInFlight) return;
   if (room.lead === myId) {
     if (shared()) online.refresh();
@@ -853,11 +1007,15 @@ reset();
 
 const online = onlineRooms({
   crest,notify,
-  onRoom({room:snapshot,team,clockOffset:offset},changed) {
+  onRoom({room:snapshot,team,isHost,clockOffset:offset},changed) {
     clockOffset = offset;
     if (!changed) return;
     const newRoom = snapshot.code !== room.code;
+    roomIsHost = isHost;
     if (newRoom) {
+      kickTarget = null;
+      $('trade-form').reset();
+      tradeFormKey = null;
       tab = 'feed';
       setPanel(false);
       seenChat = snapshot.chatId;
@@ -881,7 +1039,12 @@ const online = onlineRooms({
     room = snapshot;
     myId = team;
     live = true;
-    if (finished) finishResults(finalSale && !reducedMotion.matches ? 3950 : 0);
+    if (finished) {
+      for (const id of ['finish-dialog','trades-dialog','managers-dialog']) {
+        if ($(id).open) $(id).close();
+      }
+      finishResults(finalSale && !reducedMotion.matches ? 3950 : 0);
+    }
     render();
     if (!newRoom && !finished && latest?.n !== previousEvent) lotReaction(latest);
     if (finalSale) showSale(room.results.at(-1));
@@ -890,6 +1053,38 @@ const online = onlineRooms({
     reset();
   }
 });
+$('finish-auction').onclick = () => openRoomDialog('finish-dialog',renderFinish);
+$('confirm-finish').onclick = async event => {
+  const button = event.currentTarget;
+  button.disabled = true;
+  await online.command('confirmFinish',{version:room.squadVersion ?? 0});
+  if ($('finish-dialog').open) renderFinish();
+};
+$('managers-open').onclick = () => {
+  kickTarget = null;
+  openRoomDialog('managers-dialog',renderManagers);
+};
+$('kick-cancel').onclick = () => {
+  kickTarget = null;
+  renderManagers();
+};
+$('kick-confirm').onclick = async event => {
+  const button = event.currentTarget;
+  button.disabled = true;
+  if (kickTarget && await online.command('kick',{team:kickTarget})) notify('Manager removed.');
+  button.disabled = false;
+};
+$('trades-open').onclick = () => openRoomDialog('trades-dialog',renderTrades);
+$('trade-form').onchange = syncTradeForm;
+$('trade-form').onsubmit = async event => {
+  event.preventDefault();
+  const {team,give,take} = event.currentTarget.elements;
+  event.submitter.disabled = true;
+  if (await online.command('trade',{team:team.value,give:Number(give.value),take:Number(take.value)})) {
+    notify('Trade offer sent.');
+  }
+  syncTradeForm();
+};
 $('chat-tab').onclick = () => { tab = 'chat'; renderActivity(); };
 function closeStickerTray() {
   $('sticker-tray').hidden = true;

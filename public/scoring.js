@@ -66,10 +66,14 @@ export function statSummary(player) {
 // Marquee and common all-rounder listings may omit a bowling style.
 const pace = new Set(['Jasprit Bumrah','Hardik Pandya','Shivam Dube','Mitchell Marsh','Marcus Stoinis',
   'Sam Curran','Romario Shepherd','Corbin Bosch','Marco Jansen','Azmatullah Omarzai','Jason Holder',
-  'Jamie Overton','Nitish Kumar Reddy','Venkatesh Iyer','Ramandeep Singh']);
+  'Jamie Overton','Nitish Kumar Reddy','Venkatesh Iyer','Ramandeep Singh','Andre Russell','Kieron Pollard',
+  'Dwayne Bravo','Cameron Green','Ben Stokes','Pat Cummins','Shardul Thakur','David Willey',
+  'Daniel Sams','Arshad Khan','Vijay Shankar','Kyle Mayers']);
 const spin = new Set(['Rashid Khan','Ravindra Jadeja','Axar Patel','Washington Sundar','Sunil Narine',
   'Abhishek Sharma','Liam Livingstone','Krunal Pandya','Shahbaz Ahmed','Riyan Parag','Shahrukh Khan',
-  'Will Jacks','Mitchell Santner','Kamindu Mendis','Matthew Short','Anukul Roy','Harpreet Brar','Glenn Maxwell']);
+  'Will Jacks','Mitchell Santner','Kamindu Mendis','Matthew Short','Anukul Roy','Harpreet Brar','Glenn Maxwell',
+  'Ravichandran Ashwin','Wanindu Hasaranga','Moeen Ali','Aiden Markram','Sikandar Raza','Harsh Dubey',
+  'Krishnappa Gowtham','Vipraj Nigam','Mohammad Nabi','Lalit Yadav','Deepak Hooda','Rachin Ravindra']);
 
 function bowlingStyle(player) {
   const category = (playerCategory(player) + ' ' + player[2]).toLowerCase();
