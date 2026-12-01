@@ -31,7 +31,8 @@ const legacyPlayers = [
   ['Samarth Bhat','India','All-rounder',50,'SB','Emerging']
 ];
 
-export const duration = 20000;
+export const duration = 10000;
+export const soldRevealDuration = 1500;
 export const purse = 12000;
 export const maxSquad = 13;
 export const players = customPlayers;
@@ -143,7 +144,7 @@ export function advance(room, now) {
   if (room.status === 'bidding' && now >= room.deadline) {
     room.status = 'result';
     room.deadline = null;
-    room.nextAt = now + 4200;
+    room.nextAt = now + (room.lead ? soldRevealDuration + 150 : 500);
     const formerBonus = room.lead ? earnedBonus(room,room.lead) : 0;
     room.results.push({lot:room.lot, team:room.lead, price:room.price});
     addEvent(room,{kind:room.lead ? 'sold' : 'unsold', lot:room.lot, team:room.lead, price:room.price});

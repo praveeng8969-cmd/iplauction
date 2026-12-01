@@ -1,4 +1,4 @@
-import { teams, poolFor, lotCount, lotSet, playerCategory, duration, lotDuration, lotBase, mysteryLot, playerAt, squadLimit, earnedBonus, format, makeRoom, balance, roster, nextBid, bid, advance, practiceBid } from './game.js';
+import { teams, poolFor, lotCount, lotSet, playerCategory, duration, soldRevealDuration, lotDuration, lotBase, mysteryLot, playerAt, squadLimit, earnedBonus, format, makeRoom, balance, roster, nextBid, bid, advance, practiceBid } from './game.js';
 import { onlineRooms } from './rooms.js';
 import { giphyIdPattern, stickers, stickerLimit } from './stickers.js';
 import { featuredGifs, gifCategories, separateGifPacks, gifMedia, giphySearchResults } from './gifs.js';
@@ -164,6 +164,9 @@ function renderLotDraw() {
   }
   if (drawnLot === room.lot) return;
   drawnLot = room.lot;
+  clearTimeout(saleTimeout);
+  clearTimeout(strikeTimeout);
+  $('sale-screen').hidden = true;
   clearTimeout(drawTimeout);
   overlay.hidden = true;
   if (!sameRoom || $('auction-shell').hidden || document.hidden || reducedMotion.matches) return;
@@ -171,7 +174,7 @@ function renderLotDraw() {
   $('draw-lot').textContent = 'Lot ' + (room.lot + 1);
   $('draw-player').textContent = playerAt(room)?.[0] ?? 'Mystery player';
   overlay.hidden = false;
-  drawTimeout = setTimeout(() => { overlay.hidden = true; },1050);
+  drawTimeout = setTimeout(() => { overlay.hidden = true; },580);
 }
 
 function renderClock() {
@@ -477,6 +480,7 @@ function showSale(result) {
   clearTimeout(saleTimeout);
   clearTimeout(strikeTimeout);
   screen.style.setProperty('--sold-team',team[2]);
+  screen.style.setProperty('--sale-duration',soldRevealDuration + 'ms');
   $('sale-target').innerHTML = crest(team);
   $('sale-gavel').innerHTML = gavelMarkup();
   $('sale-hero').innerHTML = '<span class="sale-label">SOLD</span>' + crest(team) +
@@ -486,8 +490,8 @@ function showSale(result) {
   requestAnimationFrame(() => {
     if (saleKey === key) screen.hidden = false;
   });
-  strikeTimeout = setTimeout(() => sound('result'),reducedMotion.matches ? 0 : 780);
-  saleTimeout = setTimeout(() => { screen.hidden = true; },3850);
+  strikeTimeout = setTimeout(() => sound('result'),reducedMotion.matches ? 0 : 450);
+  saleTimeout = setTimeout(() => { screen.hidden = true; },soldRevealDuration);
 }
 
 const narrowHall = matchMedia('(max-width: 820px)');
@@ -878,7 +882,7 @@ const online = onlineRooms({
     room = snapshot;
     myId = team;
     live = true;
-    if (finished) finishResults(finalSale && !reducedMotion.matches ? 3950 : 0);
+    if (finished) finishResults(finalSale && !reducedMotion.matches ? soldRevealDuration + 100 : 0);
     render();
     if (!newRoom && !finished && latest?.n !== previousEvent) lotReaction(latest);
     if (finalSale) showSale(room.results.at(-1));

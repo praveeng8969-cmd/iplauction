@@ -1,8 +1,8 @@
 import { giphyIdPattern, stickers } from '../public/stickers.js';
-import { teams, poolFor, lotCount, orderedPool, playerAt, lotBase, mysteryLot, makeRoom, restoreSetOrder, startLot, addEvent, bid, advance } from '../public/game.js';
+import { duration, teams, poolFor, lotCount, orderedPool, playerAt, lotBase, mysteryLot, makeRoom, restoreSetOrder, startLot, addEvent, bid, advance } from '../public/game.js';
 
 export const roomCode = /^\d{6}$/;
-export const defaults = {seconds:20,purse:12000,mystery:false,bonus:true};
+export const defaults = {seconds:duration / 1000,purse:12000,mystery:false,bonus:true};
 export const json = (data,status=200) => Response.json(data,{
   status,headers:{'Cache-Control':'no-store','X-Content-Type-Options':'nosniff'}
 });

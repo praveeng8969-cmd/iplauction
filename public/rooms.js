@@ -29,6 +29,7 @@ async function request(path,data) {
 export function onlineRooms({onRoom,onPractice,notify,crest}) {
   let ready = false;
   let active = null;
+  let receivedAt = 0;
   let timer = null;
   let polling = false;
   let failedPolls = 0;
@@ -79,6 +80,7 @@ export function onlineRooms({onRoom,onPractice,notify,crest}) {
     if (active && active.room.code === snapshot.room.code && active.room.revision > snapshot.room.revision) return;
     const changed = active?.room.code !== snapshot.room.code || active.room.revision !== snapshot.room.revision;
     active = snapshot;
+    receivedAt = performance.now();
     renderBar();
     onRoom(snapshot,changed);
   }
@@ -87,7 +89,12 @@ export function onlineRooms({onRoom,onPractice,notify,crest}) {
     clearTimeout(timer);
     if (!active) return;
     const phase = active.room.status;
-    const regular = document.hidden ? 20000 : phase === 'finished' ? 8000 : phase === 'bidding' || phase === 'result' ? 1450 : 4200;
+    let regular = document.hidden ? 20000 : phase === 'finished' ? 8000 : 4200;
+    if (!document.hidden && (phase === 'bidding' || phase === 'result')) {
+      const boundary = phase === 'bidding' ? active.room.deadline : active.room.nextAt;
+      const remaining = boundary - active.serverNow - (performance.now() - receivedAt);
+      regular = Math.min(1450,Math.max(80,remaining + 35));
+    }
     const retry = Math.min(30000,1500 * 2 ** failedPolls);
     timer = setTimeout(poll,failedPolls ? retry : delay ?? regular);
   }

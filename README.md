@@ -22,7 +22,7 @@ Deploy through Vercel Functions. Set `ROOM_BRIDGE_URL`, `ROOM_BRIDGE_TOKEN`, and
 
 ## Auction timing
 
-Each accepted bid adds five seconds to the time remaining. For example, a bid at eight seconds moves the countdown to thirteen seconds. Repeated taps while a bid is being sent are combined.
+New rooms and Solo Practice start each lot with ten seconds. Hosts can choose a different duration in Room settings. Each accepted bid adds five seconds to the time remaining. For example, a bid at eight seconds moves the countdown to thirteen seconds. Repeated taps while a bid is being sent are combined.
 
 ## Chat stickers
 
