@@ -1,5 +1,5 @@
 import { giphyIdPattern, stickers } from '../public/stickers.js';
-import { teams, poolFor, lotCount, orderedPool, playerAt, lotBase, mysteryLot, makeRoom, startLot, addEvent, bid, advance } from '../public/game.js';
+import { teams, poolFor, lotCount, orderedPool, playerAt, lotBase, mysteryLot, makeRoom, restoreSetOrder, startLot, addEvent, bid, advance } from '../public/game.js';
 
 export const roomCode = /^\d{6}$/;
 export const defaults = {seconds:20,purse:12000,mystery:false,bonus:true};
@@ -11,6 +11,7 @@ const knownTeam = id => teams.some(([team]) => team === id);
 const getTeam = (room,user) => Object.keys(room.members).find(team => room.members[team] === user.subject);
 
 function snapshot(room,user) {
+  if (room.status === 'waiting') restoreSetOrder(room);
   const {owner,members,order,...shared} = room;
   const upcomingStart = room.status === 'waiting' ? 0 : room.lot+1;
   const upcoming = [];
@@ -115,6 +116,7 @@ function makeChange(room,user,command,data,now) {
         [room.order[i],room.order[j]] = [room.order[j],room.order[i]];
       }
     }
+    restoreSetOrder(room);
     startLot(room,now);
     return true;
   }

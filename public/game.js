@@ -85,10 +85,18 @@ function shuffleLots(pool) {
   return order;
 }
 
+// Stable sorting keeps the random order inside each source set.
+export function restoreSetOrder(room) {
+  if (room.pool !== currentPool || !room.order) return;
+  const pool = poolFor(room);
+  room.order.sort((a,b) => pool[a][5].localeCompare(pool[b][5]));
+}
+
 export function makeRoom(code, mode, team, name, now) {
   const room = {code, mode, pool:currentPool, status:'waiting', lot:0, deadline:null, nextAt:null, lead:null, price:0,
     seats:{[team]:name}, host:team, events:[], eventId:0, results:[], raised:[]};
   room.order = shuffleLots(poolFor(room));
+  restoreSetOrder(room);
   addEvent(room,{kind:'room'});
   if (mode === 'practice') startLot(room, now);
   return room;
