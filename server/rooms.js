@@ -1,3 +1,4 @@
+import { selectedXI } from '../public/scoring.js';
 import { giphyIdPattern, stickers } from '../public/stickers.js';
 import { duration, teams, poolFor, lotCount, orderedPool, playerAt, lotBase, mysteryLot, makeRoom, restoreSetOrder, startLot, addEvent, bid, advance, balance, roster, squadLimit, tradeLimit, finishAuction, requestFinish, canRequestFinish, canTrade, hasOpenBid } from '../public/game.js';
 
@@ -10,9 +11,18 @@ const error = (message,status=400) => json({error:message},status);
 const knownTeam = id => teams.some(([team]) => team === id);
 const getTeam = (room,user) => Object.keys(room.members).find(team => room.members[team] === user.subject);
 
+function lockedLineups(room) {
+  return (room.confirmed ?? []).filter(team => room.lineups?.[team]);
+}
+
+function tradeOffers(room) {
+  return (room.trades ?? []).map(offer => offer.stage ? offer :
+    {id:offer.id,from:offer.from,to:offer.to,take:offer.take,stage:'request'});
+}
+
 function snapshot(room,user) {
   if (room.status === 'waiting') restoreSetOrder(room);
-  const {owner,members,order,kicked,lotBids,trades,...shared} = room;
+  const {owner,members,order,kicked,lotBids,trades,lineups,...shared} = room;
   const team = getTeam(room,user);
   const activeLots = !room.finishRequested && !['finished','review'].includes(room.status);
   const upcomingStart = room.status === 'waiting' ? 0 : room.lot+1;
@@ -32,8 +42,10 @@ function snapshot(room,user) {
   if (room.status !== 'waiting' && activeLots && room.lot + 1 < lotCount(room) && !mysteryLot(room,room.lot + 1)) {
     catalog[room.lot + 1] = playerAt(room,room.lot + 1);
   }
-  const myTrades = (trades ?? []).filter(offer => offer.from === team || offer.to === team);
-  return {room:{...shared,catalog,upcoming,trades:myTrades,lotTotal:lotCount(room),base:lotBase(room)},
+  const myTrades = tradeOffers(room).filter(offer => offer.from === team || offer.to === team);
+  if (room.status === 'review') shared.confirmed = lockedLineups(room);
+  const visibleLineups = room.status === 'finished' ? lineups : lineups?.[team] ? {[team]:lineups[team]} : undefined;
+  return {room:{...shared,lineups:visibleLineups,catalog,upcoming,trades:myTrades,lotTotal:lotCount(room),base:lotBase(room)},
     team,isHost:owner === user.subject,serverNow:Date.now()};
 }
 
@@ -79,6 +91,7 @@ function finishIfConfirmed(room) {
 
 function resetConfirmations(room) {
   room.confirmed = [];
+  room.lineups = {};
   room.squadVersion = (room.squadVersion ?? 0) + 1;
 }
 
@@ -106,18 +119,21 @@ function kickManager(room,team) {
 
 function tradeChange(room,team,command,data) {
   if (!canTrade(room)) return error('Trades are available from the start of bidding until results unlock.',409);
-  const offers = room.trades ?? [];
+  const offers = tradeOffers(room);
+  const existing = offers.find(item => item.id === data.id);
   if (command === 'tradeReply' && ['decline','cancel'].includes(data.reply)) {
-    const offer = offers.find(item => item.id === data.id);
-    if (!offer || (data.reply === 'decline' ? offer.to : offer.from) !== team) return error('Trade offer is unavailable.',409);
-    room.trades = offers.filter(item => item !== offer);
+    if (!existing || (data.reply === 'decline' ? existing.to : existing.from) !== team) {
+      return error('Trade request is unavailable.',409);
+    }
+    room.trades = offers.filter(item => item !== existing);
     return true;
   }
   const proposed = command === 'trade';
-  const offer = proposed
-    ? {from:team,to:data.team,give:data.give,take:data.take}
-    : offers.find(item => item.id === data.id && item.to === team && data.reply === 'accept');
-  if (!offer) return error('Trade offer is unavailable.',409);
+  const countering = existing?.stage === 'request' && existing.to === team && data.reply === 'counter';
+  const approving = existing?.stage === 'counter' && existing.from === team && data.reply === 'approve';
+  const offer = proposed ? {from:team,to:data.team,take:data.take,stage:'request'} :
+    countering ? {...existing,give:data.give,stage:'counter'} : approving ? existing : null;
+  if (!offer) return error('Trade request is unavailable or awaiting the other manager.',409);
   const {from,to,give,take} = offer;
   if (!knownTeam(to) || !Object.hasOwn(room.members,to) || !Object.hasOwn(room.members,from) || from === to) {
     return error('Choose another active franchise.');
@@ -126,9 +142,16 @@ function tradeChange(room,team,command,data) {
   if ((counts[from] ?? 0) >= tradeLimit || (counts[to] ?? 0) >= tradeLimit) {
     return error('Each franchise can complete only two trades.',409);
   }
-  const outgoing = roster(room,from).find(entry => entry.lot === give);
   const incoming = roster(room,to).find(entry => entry.lot === take);
-  if (!outgoing || !incoming) return error('One of those players is no longer available.',409);
+  if (!incoming) return error('The requested player is no longer available.',409);
+  if (proposed) {
+    if (!roster(room,from).length) return error('Sign a player before requesting a trade.',409);
+    if (offers.some(item => item.from === from)) return error('Cancel your open request before making another.',409);
+    room.trades = [...offers,{...offer,id:crypto.randomUUID()}];
+    return true;
+  }
+  const outgoing = roster(room,from).find(entry => entry.lot === give);
+  if (!outgoing) return error('The player requested in return is no longer available.',409);
   const cash = incoming.price - outgoing.price;
   const next = {
     ...room,
@@ -139,9 +162,8 @@ function tradeChange(room,team,command,data) {
   if (!canAfford(from) || !canAfford(to)) {
     return error('A franchise has insufficient purse for this trade after active bids and any variety bonus change.',409);
   }
-  if (proposed) {
-    if (offers.some(item => item.from === from)) return error('Cancel your open offer before making another.',409);
-    room.trades = [...offers,{...offer,cash,id:crypto.randomUUID()}];
+  if (countering) {
+    room.trades = offers.map(item => item === existing ? {...offer,cash} : item);
     return true;
   }
 
@@ -188,7 +210,24 @@ function makeChange(room,user,command,data,now) {
   if (command === 'confirmFinish') {
     if (room.status !== 'review') return error('Confirm after the bidding rounds.',409);
     if (data.version !== (room.squadVersion ?? 0)) return error('Squads changed. Review the latest squads before confirming.',409);
+    room.confirmed = lockedLineups(room);
     if (room.confirmed.includes(team)) return false;
+    const squad = roster(room,team).map(({lot}) => lot);
+    let lineup;
+    if (squad.length < 12) {
+      if (data.acceptIneligible !== true) return error('You need 12 signed players to field an XI and Impact Player.',409);
+      lineup = {order:squad.slice(0,11),impact:null};
+    } else {
+      const {order,impact} = data;
+      if (!Array.isArray(order) || order.length !== 11 ||
+        new Set([...order,impact]).size !== 12 || ![...order,impact].every(lot => squad.includes(lot))) {
+        return error('Select 11 distinct starters and a separate Impact Player from your squad.',409);
+      }
+      lineup = {order,impact};
+      const verdict = selectedXI(room,team,lineup);
+      if (!verdict.valid && data.acceptIneligible !== true) return error(verdict.notes.join('. ') + '.',409);
+    }
+    (room.lineups ??= {})[team] = lineup;
     room.confirmed.push(team);
     finishIfConfirmed(room);
     return true;

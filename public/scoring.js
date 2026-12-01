@@ -82,13 +82,15 @@ function bowlingStyle(player) {
   return '';
 }
 
-function evaluate(entries) {
+function evaluate(entries, selection) {
   const batting = entries.filter(entry => entry.role !== 'bowler').sort((a,b) => b.opening-a.opening);
   const bowling = entries.filter(entry => entry.role === 'bowler' || entry.role === 'all-rounder')
     .sort((a,b) => b.bowling-a.bowling);
   const keeper = batting.filter(entry => entry.role === 'keeper').sort((a,b) => b.batting-a.batting)[0];
   const overseas = entries.filter(({player}) => player[1] !== 'India').length;
-  const playerPoints = entries.reduce((sum,entry) => sum + entry.rating.total,0) * .6 / 11;
+  const impact = selection?.impact;
+  const rated = impact ? [...entries,impact] : entries;
+  const playerPoints = rated.reduce((sum,entry) => sum + entry.rating.total,0) * .6 / (selection ? 12 : 11);
   const notes = [];
   if (entries.length < 11) notes.push('Needs ' + (11-entries.length) + ' more to field an XI');
   if (!keeper) notes.push('No wicketkeeper');
@@ -96,38 +98,59 @@ function evaluate(entries) {
   if (batting.length < 4) notes.push('Needs at least four batting options');
   if (overseas > 4) notes.push('Exceeds four overseas players');
 
-  const top = batting.slice(0,3);
+  if (selection) {
+    if (!impact) notes.push('Needs a separate Impact Player');
+    if (impact && impact.player[1] !== 'India' && overseas >= 4) notes.push('The Impact Player must be Indian with four overseas players in the XI');
+    if (entries.slice(0,2).some(entry => entry.role === 'bowler')) notes.push('Select batting options at both opening positions');
+  }
+  const top = selection ? entries.slice(0,2) : batting.slice(0,3);
   const remainingBatters = batting.slice(3).sort((a,b) => b.middleOrder-a.middleOrder);
-  const middle = remainingBatters.slice(0,3);
-  const depth = remainingBatters.slice(3,5);
+  const middle = selection ? entries.slice(2,6) : remainingBatters.slice(0,3);
+  const depth = selection ? entries.slice(6,8) : remainingBatters.slice(3,5);
   const attack = bowling.slice(0,5);
   const styles = new Set(attack.map(entry => entry.style).filter(Boolean));
-  const strength = (group,stat,size) => group.reduce((sum,entry) => sum + entry[stat],0) / (size * 10);
+  const strength = (group,stat,size) => group.reduce((sum,entry) => sum +
+    (selection && stat !== 'bowling' && entry.role === 'bowler' ? 0 : entry[stat]),0) / (size * 10);
+  const attackMax = selection ? .8 : 1.2;
   // Component maxima add up to four, keeping the public 60/40 split exact.
   const compositionParts = [
     ['Wicketkeeper',keeper ? .4 : 0,.4],
-    ['Top order',.8 * strength(top,'opening',3),.8],
-    ['Middle order',.6 * strength(middle,'middleOrder',3),.6],
+    ['Top order',.8 * strength(top,'opening',selection ? 2 : 3),.8],
+    ['Middle order',.6 * strength(middle,'middleOrder',selection ? 4 : 3),.6],
     ['Batting depth',.4 * strength(depth,'batting',2),.4],
-    ['Five bowling options',1.2 * strength(attack,'bowling',5),1.2],
+    ['Five bowling options',attackMax * strength(attack,'bowling',5),attackMax],
     ['Pace and spin',.2 * styles.size,.4],
     ['Overseas limit',overseas <= 4 && entries.length === 11 ? .2 : 0,.2]
   ];
+  if (selection) {
+    const impactStrength = impact ? performanceRating(impact.player,impact) / 10 : 0;
+    compositionParts.push(['Impact Player',.4 * impactStrength,.4]);
+  }
   const composition = compositionParts.reduce((sum,[,points]) => sum+points,0);
   const order = [...top,...middle,...depth];
-  const positions = [...order,...entries.filter(entry => !order.includes(entry))
+  const positions = selection ? entries : [...order,...entries.filter(entry => !order.includes(entry))
     .sort((a,b) => b.batting-a.batting)];
-  return {entries:positions,attack,keeper,overseas,notes,valid:!notes.length,
+  return {entries:positions,impact,attack,keeper,overseas,notes,valid:!notes.length,
     playerPoints,composition,compositionParts,score:playerPoints+composition};
 }
 
-export function bestXI(room,team) {
-  const pool = roster(room,team).map(entry => {
+function squadEntries(room,team) {
+  return roster(room,team).map(entry => {
     const player = playerAt(room,entry.lot);
     const stats = skills(player);
     return {...entry,player,role:roleGroup(player[2]),style:bowlingStyle(player),...stats,
       rating:playerRatingParts(player,stats)};
   });
+}
+
+export function selectedXI(room,team,lineup) {
+  const byLot = new Map(squadEntries(room,team).map(entry => [entry.lot,entry]));
+  const entries = lineup.order.map(lot => byLot.get(lot)).filter(Boolean);
+  return evaluate(entries,{impact:byLot.get(lineup.impact)});
+}
+
+export function bestXI(room,team) {
+  const pool = squadEntries(room,team);
   let best;
   const size = Math.min(pool.length,11);
   function choose(index,chosen) {
@@ -146,7 +169,10 @@ export function finalStandings(room) {
   if (room.status !== 'finished') return [];
   const ids = room.mode === 'online' ? Object.keys(room.seats) : teams.map(([id]) => id);
   let rank = 0;
-  return ids.map(id => ({id,...bestXI(room,id)}))
+  return ids.map(id => {
+    const lineup = room.lineups?.[id];
+    return {id,...(lineup ? selectedXI(room,id,lineup) : bestXI(room,id))};
+  })
     .sort((a,b) => Number(b.valid)-Number(a.valid) || b.score-a.score ||
       b.composition-a.composition || a.id.localeCompare(b.id))
     .map(result => ({...result,rank:result.valid ? ++rank : null}));

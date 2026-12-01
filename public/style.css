@@ -155,8 +155,6 @@ dialog p { font-size: 14px; color: var(--muted); line-height: 1.45; }
 .room-bar strong { font-size: 18px; letter-spacing: .15em; color: var(--gold); }
 .room-bar-options span { font-size: 13px; color: var(--muted); margin-right: 3px; }
 .room-bar .secondary, .room-bar .primary { font-size: 12px; min-height: 34px; padding: 6px 9px; }
-#chat-tab { position: relative; }
-#unread { position: absolute; top: 4px; right: 4px; width: 6px; height: 6px; border-radius: 50%; background: var(--gold); }
 .chat-message { display: flex; align-items: flex-start; gap: 8px; padding: 8px 0; border-bottom: 1px solid #263244; }
 .chat-message .crest { width: 22px; height: 22px; }
 .chat-content { min-width: 0; }
@@ -544,7 +542,7 @@ main.container#auction-shell { grid-template-rows: auto minmax(0,1fr) auto; }
   .in-auction .top-actions > * { flex: 1 1 0; min-width: 0; }
   .in-auction .top-actions > button, .auction-menu > summary { min-height: 44px; padding-inline: 4px; }
   .in-auction .top-inner { min-height: 52px; }
-  .activity .panel-head, .activity #chat-tab, .activity #upcoming, .activity.chat-active .tabs { display: none; }
+  .activity .panel-head, .activity #upcoming, .activity.chat-active .tabs { display: none; }
   .activity .tabs { margin-top: 7px; }
   .chat-composer { margin-top: 5px; }
   #auction-shell > .dock { grid-template-columns: auto minmax(0,1fr); gap: 4px 10px; }

@@ -78,7 +78,7 @@ export function onlineRooms({onRoom,onPractice,notify,crest}) {
     const showHostFinish = isHost && (canRequestFinish(room) || room.finishRequested);
     finish.hidden = room.status !== 'review' && !showHostFinish;
     finish.disabled = Boolean(room.finishRequested);
-    finish.textContent = room.status === 'review' ? (room.confirmed?.includes(active.team) ? 'Confirmed' : 'Confirm finish')
+    finish.textContent = room.status === 'review' ? (room.confirmed?.includes(active.team) ? 'Confirmed' : 'Pick XI')
       : room.finishRequested ? 'Finishing…' : 'Finish game';
     const actions = {waiting:['Start auction','start'],bidding:['Pause','pause'],result:['Pause','pause'],paused:['Resume','resume']};
     const action = actions[room.status];
