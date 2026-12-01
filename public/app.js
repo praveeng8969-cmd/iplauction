@@ -116,6 +116,7 @@ function sound(kind) {
 
 function renderStage() {
   const status = room.status;
+  $('auction-shell').dataset.phase = status;
   const liveBid = live && status === 'bidding';
   const copy = {waiting:'Lobby',finished:'Complete',result:'Lot closed',paused:'Paused',review:'Squad review',bidding:liveBid ? 'Live bidding' : 'Ready'};
   const indicator = $('live');
@@ -132,11 +133,15 @@ function renderStage() {
   }
 
   if (status === 'review') {
-    $('stage').innerHTML = '<div class="stage-board lobby-stage"><h2>Review your squad</h2>' +
-      '<p class="player-meta">' + room.confirmed.length + ' of ' + Object.keys(room.seats).length + ' managers confirmed</p>' +
-      '<p class="stage-note">Pick your playing XI and Impact Player to unlock the results.</p>' +
-      '<button id="stage-trades" class="secondary" type="button">Trade players</button></div>';
-    $('stage-trades').onclick = () => openRoomDialog('trades-dialog',renderTrades);
+    const confirmed = room.confirmed.length;
+    const managers = Object.keys(room.seats).length;
+    const count = roster(room,myId).length;
+    const note = count < 12 ? 'You signed ' + count + ' of the 12 players needed to enter the standings.' :
+      'Set your batting order and choose an Impact Player.';
+    $('stage').innerHTML = '<div class="stage-board lobby-stage review-stage"><div><h2>Build your playing XI</h2>' +
+      '<p class="player-meta">' + note + '</p></div><div class="review-progress">' +
+      '<label for="review-progress">Lineups confirmed <strong>' + confirmed + ' / ' + managers + '</strong></label>' +
+      '<progress id="review-progress" value="' + confirmed + '" max="' + managers + '"></progress></div></div>';
     return;
   }
 
@@ -164,12 +169,12 @@ function renderStage() {
   const detail = team ? '<span class="price-team" ' + color(team) + '>' + crest(team) + team[1] + '</span>' :
     '<span class="price-team">' + (closed ? 'No bids' : 'No bids yet') + '</span>';
   const timerLabel = closed ? 'Lot status' : status === 'paused' ? 'Timer paused' : 'Time left';
-  $('stage').innerHTML = '<div class="stage-board"><div class="stage-set"><span>' + lot + '</span><span>' + category +
-    '</span></div><h2>' + name + '</h2><p class="player-meta">' + meta + '</p>' +
+  $('stage').innerHTML = '<div class="stage-board"><div class="lot-identity"><div class="stage-set"><span>' + lot + '</span><span>' + category +
+    '</span></div><h2>' + name + '</h2><p class="player-meta">' + meta + '</p></div>' +
     '<div class="price-row"><div class="lead-price"><span>' + priceLabel + '</span><strong>' + price +
     '</strong>' + detail + '</div>' + stat('Base price',base) +
     '<div class="stage-clock"><span>' + timerLabel + '</span><strong id="clock">' + (closed ? 'Closed' : '—') +
-    '</strong></div></div>' + (closed ? '' : '<div class="timer-bar"><span id="timer"></span></div>') + '</div>';
+    '</strong></div>' + (closed ? '' : '<div class="timer-bar"><span id="timer"></span></div>') + '</div></div>';
 }
 
 function renderLotDraw() {
@@ -229,9 +234,11 @@ function renderTables() {
     const isLeading = table.dataset.team === leading;
     table.dataset.mine = table.dataset.team === myId;
     table.dataset.leading = isLeading;
+    table.dataset.confirmed = room.status === 'review' && room.confirmed.includes(table.dataset.team);
     table.dataset.open = shared() && !Object.hasOwn(room.seats,table.dataset.team);
     table.setAttribute('aria-label',teamById[table.dataset.team][1] + ' table' +
-      (table.dataset.team === myId ? ', your franchise' : '') + (isLeading ? ', leading bid' : ''));
+      (table.dataset.team === myId ? ', your franchise' : '') + (isLeading ? ', leading bid' : '') +
+      (table.dataset.confirmed === 'true' ? ', lineup confirmed' : ''));
     const slot = table.querySelector('.table-gavel');
     if (isLeading && key !== leadAnimationKey) slot.innerHTML = gavelMarkup();
     else if (!isLeading && slot.firstChild) slot.replaceChildren();
@@ -682,6 +689,7 @@ function renderDock() {
   $('my-table').innerHTML = crest(team) + '<div><small>Your franchise</small><strong>' + team[1] + '</strong></div>';
   $('my-table').style.setProperty('--team',team[2]);
   $('my-stats').innerHTML = stat('Purse',format(balance(room,myId))) + stat('Squad',count + ' / ' + limit);
+  $('pass').hidden = !turn;
   $('pass').disabled = !turn || passed || room.lead === myId;
   $('pass').textContent = passed ? 'Passed' : 'Pass';
   const review = room.status === 'review';
@@ -692,7 +700,7 @@ function renderDock() {
   const leading = turn && room.lead === myId;
   const ready = turn && !leading && !button.disabled;
   button.dataset.state = leading ? 'leading' : ready ? 'bidding' : 'other';
-  $('bid-label').textContent = finished ? 'Results' : review ? (room.confirmed.includes(myId) ? 'View lineup' : 'Pick playing XI') :
+  $('bid-label').textContent = finished ? 'Results' : review ? (room.confirmed.includes(myId) ? 'View lineup' : count < 12 ? 'Review squad' : 'Pick playing XI') :
     !turn ? stageLabel[room.status] : leading ? 'You lead' : count >= limit ? 'Squad full' :
     passed ? 'Passed' : amount > balance(room,myId) ? 'Purse too low' : 'Bid';
   $('bid-price').hidden = !ready && !leading;
