@@ -314,3 +314,6 @@ dialog { background: #151d28; border-color: #455168; }
 .trade-offer p { margin: 6px 0; }
 .trade-offer button, #kick-prompt button { margin: 4px 8px 4px 0; }
 #kick-prompt { padding-top: 4px; }
+
+.dialog-message:empty { display: none; }
+.dialog-message { color: var(--gold); }

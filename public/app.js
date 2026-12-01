@@ -676,8 +676,10 @@ function renderTableDialog() {
 
 function openRoomDialog(id,renderDialog) {
   $('auction-menu').open = false;
+  const dialog = $(id);
+  dialog.querySelector('[data-room-message]').textContent = '';
   renderDialog();
-  $(id).showModal();
+  dialog.showModal();
 }
 
 function managerRows(list,createControl) {
@@ -820,6 +822,11 @@ function render() {
 }
 
 function notify(message) {
+  const dialogMessage = document.querySelector('dialog[open] [data-room-message]');
+  if (dialogMessage) {
+    dialogMessage.textContent = message;
+    return;
+  }
   $('toast').textContent = message;
   $('toast').classList.add('visible');
   clearTimeout(toastTimer);
@@ -1057,6 +1064,7 @@ $('finish-auction').onclick = () => openRoomDialog('finish-dialog',renderFinish)
 $('confirm-finish').onclick = async event => {
   const button = event.currentTarget;
   button.disabled = true;
+  $('finish-dialog').querySelector('[data-room-message]').textContent = '';
   await online.command('confirmFinish',{version:room.squadVersion ?? 0});
   if ($('finish-dialog').open) renderFinish();
 };

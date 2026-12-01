@@ -163,6 +163,7 @@
   <div class="dialog-heading"><h2 id="finish-title">Confirm your squad</h2><button type="button" class="icon-button close" aria-label="Close finish confirmation">×</button></div>
   <p>Results unlock when every manager confirms. A completed trade clears all confirmations. Open offers close when results unlock.</p>
   <ul class="manager-list" id="finish-managers"></ul>
+  <p class="dialog-message" data-room-message role="status"></p>
   <button class="primary" id="confirm-finish" type="button">Confirm and finish</button>
 </dialog>
 <dialog id="trades-dialog" aria-labelledby="trades-title">
@@ -176,6 +177,7 @@
     <button class="primary" type="submit">Send offer</button>
   </form>
   <div id="trade-offers"></div>
+  <p class="dialog-message" data-room-message role="status"></p>
 </dialog>
 <dialog id="managers-dialog" aria-labelledby="managers-title">
   <div class="dialog-heading"><h2 id="managers-title">Manage players</h2><button type="button" class="icon-button close" aria-label="Close player management">×</button></div>
@@ -185,6 +187,7 @@
     <button class="primary" id="kick-confirm" type="button">Remove manager</button>
     <button class="secondary" id="kick-cancel" type="button">Cancel</button>
   </div>
+  <p class="dialog-message" data-room-message role="status"></p>
 </dialog>
 <dialog id="results-dialog" aria-labelledby="results-title">
   <div class="dialog-heading"><h2 id="results-title">Auction results</h2><button class="icon-button close" aria-label="Close results">×</button></div>
