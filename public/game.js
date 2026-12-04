@@ -46,19 +46,22 @@ export const categoryNames = {
 };
 export const playerCategory = player => categoryNames[player?.[7]] ?? player?.[2] ?? '';
 export const orderedPool = room => [currentPool,customPool,'ipl-experienced-v1'].includes(room.pool);
-export const poolFor = room => room.pool === currentPool ? rankedPlayers : room.pool === customPool ? customPlayers : room.pool === 'ipl-experienced-v1' ? experiencedPlayers : room.pool === 'ipl-2026' ? auctionPlayers : legacyPlayers;
+const basePoolFor = room => room.pool === currentPool ? rankedPlayers : room.pool === customPool ? customPlayers : room.pool === 'ipl-experienced-v1' ? experiencedPlayers : room.pool === 'ipl-2026' ? auctionPlayers : legacyPlayers;
+export const poolFor = room => room.guestPlayers?.length ? [...basePoolFor(room),...room.guestPlayers] : basePoolFor(room);
 export const lotCount = room => room.lotTotal ?? room.order?.length ?? poolFor(room).length;
 export const varietyBonus = 500;
 export const lotSet = (room,lot,player) => room.reauctionStart != null && lot >= room.reauctionStart
   ? 'Unsold round' : player?.[5];
 export function playerAt(room,lot=room.lot) {
   if (room.catalog) return room.catalog[lot];
-  return poolFor(room)[room.order?.[lot] ?? lot];
+  const index = room.order?.[lot] ?? lot;
+  const pool = basePoolFor(room);
+  return pool[index] ?? room.guestPlayers?.[index - pool.length];
 }
 export const lotBase = room => playerAt(room)?.[3] ?? room.base;
 export const lotDuration = room => (room.settings?.seconds ?? duration / 1000) * 1000;
 export const squadLimit = room => room?.settings?.squad ?? maxSquad;
-export const mysteryLot = (room, lot = room.lot) => Boolean(room.reauctionStart == null && !orderedPool(room) && room.settings?.mystery && [4, 9, 14].includes(lot));
+export const mysteryLot = (room, lot = room.lot) => Boolean(playerAt(room,lot)?.[7] !== 'GUEST' && room.reauctionStart == null && !orderedPool(room) && room.settings?.mystery && [4, 9, 14].includes(lot));
 
 export function roleGroup(label) {
   if (label.toLowerCase().includes('bowler')) return 'bowler';
@@ -147,6 +150,17 @@ export function bid(room, team, amount, now) {
 
 export const canRequestFinish = room => !room.finishRequested && ['bidding','result','paused'].includes(room.status);
 export const canTrade = room => ['bidding','result','paused','review'].includes(room.status);
+export function queueGuestPlayer(room,name,basePrice) {
+  const poolSize = basePoolFor(room).length;
+  room.order ??= basePoolFor(room).map((_,index) => index);
+  const guests = room.guestPlayers ??= [];
+  const index = poolSize + guests.length;
+  guests.push([name,'India','Batter',basePrice,'','Guest lot',null,'GUEST']);
+  let next = room.lot + 1;
+  while (room.order[next] >= poolSize) next++;
+  room.order.splice(next,0,index);
+}
+
 export const hasOpenBid = room => Boolean(room.lead) &&
   (room.status === 'bidding' || (room.status === 'paused' && room.pause?.phase === 'bidding'));
 

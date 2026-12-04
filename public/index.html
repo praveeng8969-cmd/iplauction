@@ -199,6 +199,13 @@
 </dialog>
 <dialog id="managers-dialog" aria-labelledby="managers-title">
   <div class="dialog-heading"><h2 id="managers-title">Manage players</h2><button type="button" class="icon-button close" aria-label="Close player management">×</button></div>
+  <form id="guest-player-form" class="trade-form" hidden>
+    <h3>Add a guest player</h3>
+    <label>Player name<input name="name" maxlength="40" required></label>
+    <label>Base price in lakh<input name="basePrice" type="number" min="1" max="15000" step="1" inputmode="numeric" required></label>
+    <p>Guest players enter the auction as batters after the current lot.</p>
+    <button class="primary" type="submit">Queue guest player</button>
+  </form>
   <ul class="manager-list" id="manager-seats"></ul>
   <div id="kick-prompt" hidden>
     <p id="kick-message"></p>

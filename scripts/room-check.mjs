@@ -457,6 +457,35 @@ assert.equal(winning.score,selectedXI({...resultsRoom,results:resultsRoom.result
   'CHE',resultsRoom.lineups.CHE).score);
 assert.notEqual(winning.score,selectedXI(resultsRoom,'CHE',{order:[keeper,...chosenXI.slice(2,6),batters[0],...chosenXI.slice(6)],impact}).score);
 
+const guestLotLobby = await (await call('/api/rooms',{cookie:host,data:{team:'CHE',name:'Guest lot host'}})).json();
+const guestLotPath = '/api/rooms/' + guestLotLobby.room.code;
+const guestLotAction = (command,cookie,data={}) => call(guestLotPath+'/'+command,{cookie,data});
+assert.equal((await guestLotAction('join',guestCookie,{team:'MUM',name:'Guest lot bidder'})).status,200);
+const addition = {name:'Chai Champion 😹',basePrice:125};
+assert.equal((await guestLotAction('addPlayer',host,addition)).status,409);
+const withoutGuest = (await (await guestLotAction('start',host)).json()).room;
+assert.equal((await guestLotAction('pause',host)).status,200);
+assert.equal((await guestLotAction('addPlayer',guestCookie,addition)).status,403);
+assert.equal((await guestLotAction('addPlayer',host,{...addition,name:'<img>'})).status,400);
+assert.equal((await guestLotAction('addPlayer',host,{...addition,basePrice:0})).status,400);
+const queued = (await (await guestLotAction('addPlayer',host,addition)).json()).room;
+assert.equal(queued.status,'paused');
+assert.equal(queued.lot,withoutGuest.lot);
+assert.deepEqual(playerAt(queued),playerAt(withoutGuest));
+assert.equal(lotCount(queued),181);
+assert.equal(queued.upcoming[0].player[0],addition.name);
+assert.equal(queued.upcoming[0].player[3],125);
+assert.deepEqual(queued.upcoming[1].player,withoutGuest.upcoming[0].player);
+const {state:guestLotState} = await env.DB.prepare('SELECT state FROM rooms WHERE code = ?').bind(queued.code).first();
+const guestLotRecord = JSON.parse(guestLotState);
+Object.assign(guestLotRecord,{status:'result',nextAt:Date.now()-10});
+delete guestLotRecord.pause;
+await env.DB.prepare('UPDATE rooms SET state = ? WHERE code = ?').bind(JSON.stringify(guestLotRecord),queued.code).run();
+const onStage = (await (await call(guestLotPath,{cookie:guestCookie})).json()).room;
+assert.equal(playerAt(onStage)[0],addition.name);
+assert.equal(nextBid(onStage),125);
+assert.equal((await guestLotAction('bid',guestCookie,{lot:onStage.lot,amount:125})).status,200);
+
 const player = name => players.find(entry => entry[0] === name);
 const kohli = player('Virat Kohli');
 const bumrah = player('Jasprit Bumrah');

@@ -32,6 +32,8 @@ New rooms and Solo Practice start each lot with ten seconds. Hosts can choose a 
 
 ## Room settings and spectators
 
+During bidding or a pause, the host can queue a guest batter in **Manage** by entering a name and a base price in lakh. Guest lots come up after the current player and use provisional ratings.
+
 The host can choose a squad cap of 13, 14 or 15 before bidding starts. The default is 15. With all 10 franchises seated, additional guests can use the room code to join as read-only spectators, including after bidding starts.
 
 ## Chat stickers

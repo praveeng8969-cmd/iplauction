@@ -901,6 +901,7 @@ function renderFinish() {
 }
 
 function renderManagers() {
+  $('guest-player-form').hidden = !roomIsHost || !canRequestFinish(room);
   const key = JSON.stringify([room.code,Object.entries(room.seats)]);
   if (managerListKey !== key) {
     managerListKey = key;
@@ -1358,6 +1359,18 @@ $('confirm-finish').onclick = async event => {
 $('managers-open').onclick = () => {
   kickTarget = null;
   openRoomDialog('managers-dialog',renderManagers);
+};
+$('guest-player-form').onsubmit = async event => {
+  event.preventDefault();
+  const form = event.currentTarget;
+  const {name,basePrice} = form.elements;
+  const button = event.submitter;
+  button.disabled = true;
+  if (await online.command('addPlayer',{name:name.value,basePrice:Number(basePrice.value)})) {
+    form.reset();
+    notify('Guest player queued.');
+  }
+  button.disabled = false;
 };
 $('kick-cancel').onclick = () => {
   kickTarget = null;

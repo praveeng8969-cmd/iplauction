@@ -1,6 +1,6 @@
 import { selectedXI } from '../public/scoring.js';
 import { giphyIdPattern, stickers } from '../public/stickers.js';
-import { duration, teams, poolFor, lotCount, orderedPool, playerAt, lotBase, mysteryLot, makeRoom, restoreSetOrder, startLot, addEvent, bid, advance, balance, roster, squadLimit, maxSquad, tradeLimit, finishAuction, requestFinish, canRequestFinish, canTrade, hasOpenBid } from '../public/game.js';
+import { duration, teams, poolFor, lotCount, orderedPool, playerAt, lotBase, mysteryLot, makeRoom, restoreSetOrder, startLot, addEvent, bid, advance, balance, roster, squadLimit, maxSquad, tradeLimit, finishAuction, requestFinish, canRequestFinish, canTrade, queueGuestPlayer, hasOpenBid } from '../public/game.js';
 
 export const roomCode = /^\d{6}$/;
 export const defaults = {seconds:duration / 1000,purse:12000,mystery:false,bonus:true,squad:maxSquad};
@@ -249,8 +249,24 @@ function makeChange(room,user,command,data,now) {
     const problem = bid(room,team,data.amount,now);
     return problem ? error(problem,409) : true;
   }
-  if (!['settings','start','pause','resume','kick','finish'].includes(command)) return error('Unknown room action.',404);
+  if (!['settings','start','pause','resume','kick','finish','addPlayer'].includes(command)) return error('Unknown room action.',404);
   if (user.subject !== room.owner) return error('Only the room host can do that.',403);
+  if (command === 'addPlayer') {
+    if (!canRequestFinish(room)) return error('Guest players can be added during bidding or a pause.',409);
+    if (Object.keys(room.seats).every(id => roster(room,id).length >= squadLimit(room))) {
+      return error('Every squad is full.',409);
+    }
+    const name = displayName(data.name);
+    const {basePrice} = data;
+    if (!name || name.length > 40 || !/^[\p{L}\p{M}\p{N}\p{Extended_Pictographic} .’_-]+$/u.test(name)) {
+      return error('Use up to 40 letters, numbers, spaces or simple punctuation for the guest name.');
+    }
+    if (!Number.isInteger(basePrice) || basePrice < 1 || basePrice > 15000) {
+      return error('Enter a whole number from 1 to 15000 in lakh.',400);
+    }
+    queueGuestPlayer(room,name,basePrice);
+    return true;
+  }
   if (command === 'kick') return kickManager(room,data.team);
   if (command === 'finish') {
     if (!canRequestFinish(room)) return error('This auction cannot close bidding right now.',409);

@@ -7,7 +7,7 @@ const scale = (value,low,high) => clamp((value - low) / (high - low),0,1);
 const playerKey = name => name.normalize('NFKD').toLowerCase().replace(/[^a-z0-9]/g,'');
 
 export function iplMarketPrice(player) {
-  return marketValues[playerKey(player[0])] ?? null;
+  return player[7] === 'GUEST' ? null : marketValues[playerKey(player[0])] ?? null;
 }
 
 function skills(player) {
