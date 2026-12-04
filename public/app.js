@@ -955,6 +955,7 @@ function tradeCashLabel(cash,from,to) {
 function renderTrades() {
   const count = room.tradeCounts?.[myId] ?? 0;
   const form = $('trade-form');
+  $('trade-meter').max = tradeLimit;
   $('trade-meter').value = count;
   const {team} = form.elements;
   const joined = online.hasActiveRoom() && Boolean(myId);
@@ -966,7 +967,7 @@ function renderTrades() {
   const hasOffer = offers.some(offer => offer.from === myId);
   const status = room.status === 'finished' ? 'Trading is closed because results are open.' :
     !available ? 'Trading opens once the auction starts.' :
-    count >= tradeLimit ? 'You have used both trades.' :
+    count >= tradeLimit ? 'You have used all your trades.' :
     hasOffer ? 'You have an open request. Cancel it to make another.' :
     !yourSquad.length || !partners.length ? 'A swap needs one signed player from each franchise.' :
     'Request a player, then approve the return player chosen by the other manager.';

@@ -143,7 +143,7 @@ function tradeChange(room,team,command,data) {
   }
   const counts = room.tradeCounts ?? {};
   if ((counts[from] ?? 0) >= tradeLimit || (counts[to] ?? 0) >= tradeLimit) {
-    return error('Each franchise can complete only two trades.',409);
+    return error(`Each franchise can complete up to ${tradeLimit} trades.`,409);
   }
   const incoming = roster(room,to).find(entry => entry.lot === take);
   if (!incoming) return error('The requested player is no longer available.',409);

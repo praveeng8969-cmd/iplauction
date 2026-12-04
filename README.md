@@ -27,7 +27,7 @@ New rooms and Solo Practice start each lot with ten seconds. Hosts can choose a 
 ## Unsold round, trades, and finishing
 
 - First-round unsold players come back once at the same reserve. Bidding ends early if every active franchise fills all 15 slots.
-- From the start of bidding through squad review, any two active managers may complete a one-for-one player swap. The franchise receiving the player with the higher winning bid pays the difference from its purse. The first manager requests only a player. The receiving manager chooses the return player, then the first manager approves the swap. Each approval is checked against the current squads and purses, and each franchise can complete at most two trades. Original sale prices stay in the auction history.
+- From the start of bidding through squad review, any two active managers may complete a one-for-one player swap. The franchise receiving the player with the higher winning bid pays the difference from its purse. The first manager requests only a player. The receiving manager chooses the return player, then the first manager approves the swap. Each approval is checked against the current squads and purses, and each franchise can complete at most four trades. Original sale prices stay in the auction history.
 - Every seated manager must confirm their lineup or acknowledge ineligibility before the results unlock. Completing a trade or removing a manager resets confirmations. Hosts can select **Manage** to remove a manager. **Finish game** closes bidding early, awards any current leading bid and skips the remaining lots. The results still require every seated manager to confirm. Kicked managers lose access to the room, including its chat and results.
 
 ## Room settings and spectators

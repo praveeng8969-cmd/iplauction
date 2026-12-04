@@ -337,16 +337,26 @@ status = (await (await action('tradeReply',tradeHost,{id:offer.id,reply:'approve
 assert.deepEqual(status.tradeCounts,{CHE:2,MUM:2});
 assert.equal(balance(status,'CHE'),hostPurse);
 assert.equal(balance(status,'MUM'),guestPurse);
-assert.equal((await action('trade',tradeHost,{team:'MUM',give:0,take:1})).status,409);
+for (const [give,take] of [[0,1],[1,0]]) {
+  const request = await action('trade',tradeHost,{team:'MUM',take});
+  assert.equal(request.status,200);
+  const {id} = (await request.json()).room.trades[0];
+  assert.equal((await action('tradeReply',tradeGuest,{id,reply:'counter',give})).status,200);
+  const approval = await action('tradeReply',tradeHost,{id,reply:'approve'});
+  assert.equal(approval.status,200);
+  status = (await approval.json()).room;
+}
+assert.deepEqual(status.tradeCounts,{CHE:4,MUM:4});
+assert.equal((await action('trade',tradeHost,{team:'MUM',take:1})).status,409);
 assert.equal((await action('kick',tradeHost,{team:'KOL'})).status,200);
 assert.equal((await call(tradePath,{cookie:tradeObserver})).status,403);
-assert.equal((await confirm(tradeObserver,3)).status,403);
-status = (await (await confirm(tradeHost,3)).json()).room;
+assert.equal((await confirm(tradeObserver,5)).status,403);
+status = (await (await confirm(tradeHost,5)).json()).room;
 assert.equal(status.status,'review');
 assert.deepEqual(status.confirmed,['CHE']);
-status = (await (await confirm(tradeHost,3)).json()).room;
+status = (await (await confirm(tradeHost,5)).json()).room;
 assert.equal(status.status,'review');
-status = (await (await confirm(tradeGuest,3)).json()).room;
+status = (await (await confirm(tradeGuest,5)).json()).room;
 assert.equal(status.status,'finished');
 assert.deepEqual(status.confirmed,['CHE','MUM']);
 assert.equal((await action('kick',tradeHost,{team:'MUM'})).status,409);
