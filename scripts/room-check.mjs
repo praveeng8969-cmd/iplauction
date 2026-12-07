@@ -1,10 +1,12 @@
 import assert from 'node:assert/strict';
 import { localDatabase } from './database.mjs';
 import worker from '../dist/server/index.js';
-import { advance, balance, roster, bid as placeBid, currentPool, currentRatingVersion, lotCount, makeRoom, nextBid, playerAt, players, squadLimit, teams } from '../public/game.js';
+import { advance, balance, roster, bid as placeBid, currentPool, currentRatingVersion, lotCount, makeRoom, nextBid, playerAt, players, squadLimit, teams, overseasCount } from '../public/game.js';
 
 import { gifCategories, featuredGifs, giphySearchResults } from '../public/gifs.js';
 import { bestXI, selectedXI, finalStandings, auctionHighlights, playerRating, playerRatingParts, iplMarketPrice, recentStatSummary, roomPlayerRatingParts } from '../public/scoring.js';
+
+import { mockFormat } from '../public/mock-auction.js';
 
 const origin = 'http://localhost:4173';
 const env = {DB:localDatabase(),GUEST_SESSION_KEY:'local-integration-test-key'};
@@ -625,3 +627,51 @@ assert.deepEqual(new Uint8Array(await image.arrayBuffer()),png);
 assert.equal((await call(mediaPath+'/stickers/'+imageId,{cookie:outsider})).status,403);
 console.log('Passed 180-player pool, shuffle within scheduled sets, counter-bid timing, sale and value awards, squad cap and XI scoring.');
 console.log('Passed guest sessions, room capacity, chat and private sticker uploads, bid concurrency, unsold replay, one-for-one and two-for-one trade approvals, kicking and confirmed XI plus Impact scoring.');
+
+const mockHost = await guest();
+const mockFriend = await guest();
+const mockCreation = await call('/api/rooms',{cookie:mockHost,data:{name:'Mock Host',team:'PUN',format:mockFormat}});
+assert.equal(mockCreation.status,201);
+let mock = (await mockCreation.json()).room;
+const mockPath = '/api/rooms/' + mock.code;
+const mockPurses = {CHE:2805,DEL:3950,GUJ:875,KOL:4165,LUC:4745,MUM:3025,PUN:1860,RAJ:2705,BLR:1415,HYD:4015};
+assert.equal(mock.upcoming.length,100);
+assert.equal(new Set(mock.upcoming.map(({player}) => player[0])).size,100);
+assert.equal(mock.results.length,184);
+assert.equal(squadLimit(mock),25);
+assert.equal(auctionHighlights(mock).highest,null);
+assert.equal(auctionHighlights(mock).best,null);
+assert.equal(roster(mock,'PUN').length,19);
+assert.equal(overseasCount(mock,'BLR'),7);
+for (const [team,amount] of Object.entries(mockPurses)) assert.equal(balance(mock,team),amount);
+const retainedNames = new Set(mock.results.map(({lot}) => playerAt(mock,lot)[0]));
+assert.ok(retainedNames.has('Hardik Pandya'));
+const mockBumrah = mock.results.map(({lot}) => playerAt(mock,lot)).find(player => player[0] === 'Jasprit Bumrah');
+const recentBumrah = roomPlayerRatingParts(mock,mockBumrah);
+assert.equal(recentBumrah.provisional,false);
+assert.equal(recentBumrah.total,recentBumrah.performance);
+assert.notEqual(recentBumrah.total,playerRating(mockBumrah));
+const stokes = mock.upcoming.find(({player}) => player[0] === 'Ben Stokes').player;
+assert.deepEqual(roomPlayerRatingParts(mock,stokes),{performance:5,total:5,provisional:true});
+assert.ok(mock.upcoming.every(({player}) => !retainedNames.has(player[0])));
+assert.equal((await (await call(mockPath+'/lookup',{cookie:mockFriend})).json()).pool,mockFormat);
+assert.equal((await call(mockPath+'/join',{cookie:mockFriend,data:{name:'Mock Friend',team:'BLR'}})).status,200);
+const mockSettings = (await (await call(mockPath+'/settings',{cookie:mockHost,data:{
+  seconds:15,purse:15000,bonus:true,squad:13,mystery:true
+}})).json()).room.settings;
+assert.deepEqual(mockSettings,{seconds:15,mystery:false,bonus:false,squad:25});
+mock = (await (await call(mockPath+'/start',{cookie:mockHost,data:{}})).json()).room;
+assert.equal(mock.status,'bidding');
+assert.equal((await call(mockPath+'/addPlayer',{cookie:mockHost,data:{name:'Test Guest',basePrice:30}})).status,409);
+
+const serverMock = makeRoom('TEST','online','BLR','Manager',Date.now(),mockFormat);
+serverMock.status = 'bidding';
+serverMock.deadline = Date.now()+12000;
+const overseasLots = serverMock.order.map((_,lot) => lot).filter(lot => playerAt(serverMock,lot)[1] !== 'India');
+serverMock.results.push({lot:overseasLots[0],team:'BLR',price:200});
+serverMock.lot = overseasLots[1];
+assert.equal(balance(serverMock,'BLR'),1215);
+assert.equal(placeBid(serverMock,'BLR',playerAt(serverMock)[3],Date.now()),'Your overseas slots are full.');
+serverMock.lot = serverMock.order.findIndex((_,lot) => playerAt(serverMock,lot)[1] === 'India');
+assert.equal(placeBid(serverMock,'BLR',playerAt(serverMock)[3],Date.now()),undefined);
+console.log('Passed mock shortlist, authentic purses and retentions, team selection, fixed roster settings and overseas bid cap.');

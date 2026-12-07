@@ -1,6 +1,8 @@
 import { selectedXI } from '../public/scoring.js';
 import { giphyIdPattern, stickers } from '../public/stickers.js';
-import { duration, teams, poolFor, lotCount, orderedPool, playerAt, lotBase, mysteryLot, makeRoom, restoreSetOrder, startLot, addEvent, bid, advance, balance, roster, squadLimit, maxSquad, tradeLimit, tradeLots, finishAuction, requestFinish, canRequestFinish, canTrade, queueGuestPlayer, hasOpenBid } from '../public/game.js';
+import { duration, teams, poolFor, lotCount, orderedPool, playerAt, lotBase, mysteryLot, makeRoom, restoreSetOrder, startLot, addEvent, bid, advance, balance, roster, squadLimit, maxSquad, tradeLimit, tradeLots, finishAuction, requestFinish, canRequestFinish, canTrade, queueGuestPlayer, hasOpenBid, isMock, overseasCount, mockOverseasLimit } from '../public/game.js';
+
+import { mockFormat } from '../public/mock-auction.js';
 
 export const roomCode = /^\d{6}$/;
 export const defaults = {seconds:duration / 1000,purse:12000,mystery:false,bonus:true,squad:maxSquad};
@@ -68,13 +70,14 @@ export async function createRoom(store,user,data) {
   const name = displayName(data.name);
   if (!name || name.length > 30) return error('Enter a name of up to 30 characters.');
   if (!knownTeam(data.team)) return error('Choose a franchise to create a room.');
+  if (data.format != null && !['classic',mockFormat].includes(data.format)) return error('Choose a valid auction format.');
   const settings = data.settings ? settingsFrom(data.settings) : defaults;
   if (!settings) return error('Choose valid auction settings.');
   for (let attempts=0;attempts<12;attempts++) {
     const random = crypto.getRandomValues(new Uint32Array(1))[0];
     const code = String(100000 + random % 900000);
-    const room = makeRoom(code,'online',data.team,name,Date.now());
-    Object.assign(room,{owner:user.subject,members:{[data.team]:user.subject},settings,chat:[],chatId:0,revision:0});
+    const room = makeRoom(code,'online',data.team,name,Date.now(),data.format);
+    Object.assign(room,{owner:user.subject,members:{[data.team]:user.subject},settings:isMock(room) ? room.settings : settings,chat:[],chatId:0,revision:0});
     if (await store.create(code,room)) return json(snapshot(room,user),201);
   }
   return error('A room code could not be assigned. Try again.',503);
@@ -111,7 +114,8 @@ function kickManager(room,team) {
   if (hasOpenBid(room) && room.lead === team) {
     const bids = room.lotBids ?? room.events.filter(event => event.kind === 'bid' && event.lot === room.lot).reverse();
     const previous = bids.findLast(({team:bidder,price}) => Object.hasOwn(room.members,bidder) &&
-      roster(room,bidder).length < squadLimit(room) && balance(room,bidder) >= price);
+      roster(room,bidder).length < squadLimit(room) && balance(room,bidder) >= price &&
+      (!isMock(room) || playerAt(room)[1] === 'India' || overseasCount(room,bidder) < mockOverseasLimit));
     room.lead = previous?.team ?? null;
     room.price = previous?.price ?? 0;
     room.raised = previous ? [previous.team] : [];
@@ -181,6 +185,10 @@ function tradeChange(room,team,command,data) {
       [...outLots.map(lot => [lot,to]),...inLots.map(lot => [lot,from])])},
     tradeCash:{...room.tradeCash,[from]:(room.tradeCash?.[from] ?? 0)-cash,[to]:(room.tradeCash?.[to] ?? 0)+cash}
   };
+  if (isMock(room) && [from,to].some(id => overseasCount(next,id) +
+    Number(hasOpenBid(room) && room.lead === id && playerAt(room)[1] !== 'India') > mockOverseasLimit)) {
+    return error('Both franchises must have room for their overseas players and any leading bid.',409);
+  }
   const canAfford = id => balance(next,id) >= (hasOpenBid(room) && room.lead === id ? room.price : 0);
   if (!canAfford(from) || !canAfford(to)) {
     return error('A franchise has insufficient purse for this trade after active bids and any variety bonus change.',409);
@@ -273,6 +281,7 @@ function makeChange(room,user,command,data,now) {
   if (!['settings','start','pause','resume','kick','finish','addPlayer'].includes(command)) return error('Unknown room action.',404);
   if (user.subject !== room.owner) return error('Only the room host can do that.',403);
   if (command === 'addPlayer') {
+    if (isMock(room)) return error('This mock uses the official auction shortlist.',409);
     if (!canRequestFinish(room)) return error('Guest players can be added during bidding or a pause.',409);
     if (Object.keys(room.seats).every(id => roster(room,id).length >= squadLimit(room))) {
       return error('Every squad is full.',409);
@@ -296,6 +305,11 @@ function makeChange(room,user,command,data,now) {
   }
   if (command === 'settings') {
     if (room.status !== 'waiting') return error('Settings are locked after the auction starts.',409);
+    if (isMock(room)) {
+      if (![10,15,20,30,45].includes(data.seconds)) return error('Choose a valid bid timer.');
+      room.settings.seconds = data.seconds;
+      return true;
+    }
     const settings = settingsFrom(data);
     if (!settings) return error('Choose valid auction settings.');
     room.settings = settings;
@@ -347,7 +361,7 @@ export async function handleRoom(store,user,code,command,data) {
       const taken = Object.keys(room.members);
       const canSpectate = taken.length === teams.length;
       if (room.status !== 'waiting' && !canSpectate) return error('This room is no longer accepting new teams.',409);
-      return json({code,taken,canSpectate,settings:room.settings});
+      return json({code,taken,canSpectate,settings:room.settings,pool:room.pool});
     }
     if (!team && !['join','spectate'].includes(command) && !(watching && command === 'state')) {
       return watching ? error('Spectators can watch the room only.',403) : error('Join this room first.',403);

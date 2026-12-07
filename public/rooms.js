@@ -1,4 +1,6 @@
-import { teams, orderedPool, canRequestFinish } from './game.js';
+import { teams, orderedPool, canRequestFinish, format, isMock, mockSquadLimit } from './game.js';
+
+import { mockFormat, mockTeams } from './mock-auction.js';
 
 const $ = id => document.getElementById(id);
 const validCode = /^\d{6}$/;
@@ -38,7 +40,8 @@ export function onlineRooms({onRoom,onPractice,notify,crest,isChatOpen}) {
   let timer = null;
   let polling = false;
   let failedPolls = 0;
-  let mode = 'create';
+  let mode = 'home';
+  let auctionFormat = 'classic';
   let lookup = null;
   let chosen = null;
   let busy = false;
@@ -53,7 +56,7 @@ export function onlineRooms({onRoom,onPractice,notify,crest,isChatOpen}) {
 
   function replaceRoomUrl(code) {
     const url = new URL(location.href);
-    for (const key of ['auth','online','room']) url.searchParams.delete(key);
+    for (const key of ['auth','online','room','setup']) url.searchParams.delete(key);
     if (code) url.searchParams.set('room',code);
     history.replaceState(null,'',url);
   }
@@ -71,6 +74,7 @@ export function onlineRooms({onRoom,onPractice,notify,crest,isChatOpen}) {
     $('whatsapp-invite').href = 'https://wa.me/?text=' + encodeURIComponent(text);
     const seated = Object.keys(room.seats).length;
     $('room-seats').textContent = seated + '/' + seatsTotal + ' seated' +
+      (isMock(room) ? ' · 2026 Mock Auction' : '') +
       (active.spectator ? ' · Spectating' : '') + (room.status === 'waiting' && seated < 2 ? ' · 2 to start' : '');
     $('settings-open').hidden = !isHost || room.status !== 'waiting';
     $('host-action').disabled = room.status === 'waiting' && Object.keys(room.seats).length < 2;
@@ -195,21 +199,55 @@ export function onlineRooms({onRoom,onPractice,notify,crest,isChatOpen}) {
   }
 
   function renderPicker() {
-    $('create-tab').setAttribute('aria-pressed',mode === 'create');
-    $('join-tab').setAttribute('aria-pressed',mode === 'join');
-    $('room-lookup').hidden = mode === 'create';
+    const hosting = mode === 'create';
+    const home = mode === 'home';
+    const mock = hosting ? auctionFormat === mockFormat : isMock(lookup);
+    $('room-landing').hidden = $('room-recent').hidden = !home;
+    $('room-guest').hidden = home;
+    $('rooms-title').textContent = home ? 'Create or join a room' : hosting ? 'Host auction' : 'Join auction';
+    $('auction-format').hidden = !hosting;
+    $('room-format-note').hidden = !mock || mode !== 'join';
+    $('room-lookup').hidden = mode !== 'join';
     const canWatch = mode === 'join' && lookup?.canSpectate;
     $('watch-room').hidden = !canWatch;
     $('watch-room').disabled = busy;
-    $('room-team-area').hidden = mode === 'join' && (!lookup || canWatch);
+    $('room-team-area').hidden = !hosting && (!lookup || canWatch);
     $('room-enter').textContent = mode === 'create' ? 'Create room' : 'Join room ' + (lookup?.code ?? '');
     updateEnter();
     const occupied = mode === 'join' ? lookup?.taken ?? [] : [];
     $('room-team-picker').innerHTML = teams.map(team => {
       const taken = occupied.includes(team[0]);
       return '<button type="button" class="team-option" style="--team:'+team[2]+'" data-team="'+team[0]+'" aria-pressed="'+
-        (chosen === team[0])+'"'+(taken ? ' disabled title="Table taken"' : '')+'>'+crest(team)+team[1]+'</button>';
+        (chosen === team[0])+'"'+(taken ? ' disabled title="Table taken"' : '')+'>'+crest(team)+'<span>'+team[1]+
+        (mock ? '<small>'+format(mockTeams[team[0]][0])+' · '+(mockSquadLimit-mockTeams[team[0]][1].length)+' open</small>' : '')+'</span></button>';
     }).join('');
+    renderRetainedPreview(mock);
+  }
+
+  function renderRetainedPreview(mock = mode === 'create' ? auctionFormat === mockFormat : isMock(lookup)) {
+    const preview = $('retained-preview');
+    preview.hidden = !mock || !chosen;
+    if (preview.hidden) {
+      preview.open = false;
+      return;
+    }
+    const [,names] = mockTeams[chosen];
+    $('retained-summary').textContent = 'Starting squad · ' + names.length + ' retained';
+    $('retained-players').replaceChildren(...names.map(name => {
+      const item = document.createElement('li');
+      item.textContent = name.endsWith('*') ? name.slice(0,-1) + ' · Overseas' : name;
+      return item;
+    }));
+  }
+
+  function navigate(mode) {
+    const url = new URL(location.href);
+    url.searchParams.delete('room');
+    if (mode === 'home') url.searchParams.delete('setup');
+    else url.searchParams.set('setup',mode === 'create' ? 'host' : 'join');
+    history.pushState(null,'',url);
+    setMode(mode);
+    $(mode === 'join' ? 'join-code' : 'rooms-title').focus();
   }
 
   function setMode(value) {
@@ -259,7 +297,8 @@ export function onlineRooms({onRoom,onPractice,notify,crest,isChatOpen}) {
     $('auction-menu').open = false;
     $('resume-room').hidden = !active;
     ready = false;
-    setMode(code ? 'join' : 'create');
+    const setup = new URL(location.href).searchParams.get('setup');
+    setMode(code || setup === 'join' ? 'join' : setup === 'host' ? 'create' : 'home');
     if (code) $('join-code').value = code;
     if (!$('guest-name').value) {
       try { $('guest-name').value = localStorage.getItem('auctionGuestName') ?? ''; }
@@ -293,9 +332,19 @@ export function onlineRooms({onRoom,onPractice,notify,crest,isChatOpen}) {
     }
   }
 
-  $('rooms-open').onclick = () => open();
-  $('create-tab').onclick = () => setMode('create');
-  $('join-tab').onclick = () => setMode('join');
+  $('rooms-open').onclick = () => { replaceRoomUrl(null); open(); };
+  $('create-tab').onclick = () => navigate('create');
+  $('join-tab').onclick = () => navigate('join');
+  $('room-back').onclick = () => navigate('home');
+  $('auction-format').onchange = event => {
+    auctionFormat = event.target.value;
+    renderPicker();
+    $('auction-format').querySelector(':checked').focus();
+  };
+  window.addEventListener('popstate',() => {
+    const code = new URL(location.href).searchParams.get('room');
+    open(validCode.test(code ?? '') ? code : null);
+  });
   $('room-lookup').onsubmit = event => {
     event.preventDefault();
     findRoom($('join-code').value.trim());
@@ -306,17 +355,22 @@ export function onlineRooms({onRoom,onPractice,notify,crest,isChatOpen}) {
     chosen = button.dataset.team;
     for (const option of $('room-team-picker').children) option.setAttribute('aria-pressed',option.dataset.team === chosen);
     updateEnter();
+    renderRetainedPreview();
   };
   $('guest-name').oninput = updateEnter;
   $('room-enter').onclick = async () => {
     const name = $('guest-name').value.trim();
     if (!ready || !name || !chosen || busy) return;
     busy = true;
+    const submittedMode = mode;
+    const submittedRoom = lookup?.code;
     $('room-enter').disabled = true;
     showStatus();
     try {
-      const path = mode === 'join' ? '/api/rooms/' + lookup.code + '/join' : '/api/rooms';
-      enter(await request(path,{team:chosen,name}));
+      const joining = submittedMode === 'join';
+      const path = joining ? '/api/rooms/' + submittedRoom + '/join' : '/api/rooms';
+      const snapshot = await request(path,{team:chosen,name,...(joining ? {} : {format:auctionFormat})});
+      enter(snapshot);
     } catch (error) { showStatus(error.message); }
     finally { busy = false; updateEnter(); }
   };
@@ -350,7 +404,10 @@ export function onlineRooms({onRoom,onPractice,notify,crest,isChatOpen}) {
   $('settings-open').onclick = () => {
     const form = $('settings-form');
     form.elements.squad.value = active.room.settings.squad ?? 15;
+    const mock = isMock(active.room);
     $('mystery-setting').hidden = orderedPool(active.room);
+    $('mock-settings-note').hidden = !mock;
+    form.querySelectorAll('[data-classic-setting]').forEach(control => { control.hidden = mock; });
     for (const [key,value] of Object.entries(active.room.settings)) {
       const control = form.elements.namedItem(key);
       if (!control) continue;

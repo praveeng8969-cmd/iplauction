@@ -1,7 +1,8 @@
-import { currentRatingVersion, playerAt, playerCategory, roleGroup, roster, teams } from './game.js';
+import { currentRatingVersion, playerAt, playerCategory, roleGroup, roster, teams, isMock } from './game.js';
 
 import { marketValues } from './market-values.js';
 import { recentForm } from './recent-form.js';
+import { seasonForm } from './mock-season-form.js';
 
 const clamp = (value,min,max) => Math.max(min,Math.min(max,value));
 const scale = (value,low,high) => clamp((value - low) / (high - low),0,1);
@@ -11,9 +12,9 @@ export function iplMarketPrice(player) {
   return player[7] === 'GUEST' ? null : marketValues[playerKey(player[0])] ?? null;
 }
 
-function skills(player) {
-  if (!player[6]) return {batting:5,bowling:5,opening:5,middleOrder:5,secondSkill:0};
-  const [matches,runs,balls,outs,wickets,legal,conceded] = player[6];
+function skills(player, sample = player[6], season = false) {
+  if (!sample) return {batting:5,bowling:5,opening:5,middleOrder:5,secondSkill:0};
+  const [matches,runs,balls,outs,wickets,legal,conceded] = sample;
   // Small samples start near the role baseline and earn more weight with playing time.
   const average = scale(runs / Math.max(outs,1),12,48);
   const strikeRate = scale(100 * runs / Math.max(balls,1),95,175);
@@ -22,13 +23,13 @@ function skills(player) {
   const bowlingImpact = .45 * scale(24 * wickets / Math.max(legal,1),.35,1.65)
     + .4 * scale(6 * conceded / Math.max(legal,1),11.5,6.8)
     + .15 * scale(legal / Math.max(matches,1),4,21);
-  const batScore = impact => 4.5 + Math.min(1,balls / 650) * (2 + 7 * impact - 4.5);
+  const batScore = impact => 4.5 + Math.min(1,balls / (season ? 200 : 650)) * (2 + 7 * impact - 4.5);
   const batting = batScore(battingImpact);
   const opening = batScore(.4 * average + .2 * strikeRate + .4 * production);
   const middleOrder = batScore(.35 * average + .5 * strikeRate + .15 * production);
-  const bowling = 4.5 + Math.min(1,legal / 500) * (2 + 7 * bowlingImpact - 4.5);
+  const bowling = 4.5 + Math.min(1,legal / (season ? 180 : 500)) * (2 + 7 * bowlingImpact - 4.5);
 
-  const secondSkill = scale(Math.min(batting,bowling),4.5,8) * scale(Math.min(balls,legal),0,250);
+  const secondSkill = scale(Math.min(batting,bowling),4.5,8) * scale(Math.min(balls,legal),0,season ? 100 : 250);
   return {batting,bowling,opening,middleOrder,secondSkill};
 }
 
@@ -56,11 +57,24 @@ export function playerRatingParts(player, stats = skills(player), applyAdjustmen
 }
 
 export const playerRating = player => playerRatingParts(player).total;
-export const roomPlayerRatingParts = (room,player,stats) => playerRatingParts(player,stats,
-  room.status !== 'finished' || room.ratingVersion === currentRatingVersion);
+const seasonSample = player => seasonForm[playerKey(player[0])] ?? null;
+const roomSkills = (room,player) => isMock(room) ? skills(player,seasonSample(player),true) : skills(player);
 
-export function statSummary(player) {
-  const stats = player[6];
+export function roomPlayerRatingParts(room,player,stats = roomSkills(room,player)) {
+  if (isMock(room)) {
+    const sample = seasonSample(player);
+    const performance = performanceRating(player,stats);
+    return {performance,total:performance,provisional:(sample?.[0] ?? 0) < 4};
+  }
+  return playerRatingParts(player,stats,room.status !== 'finished' || room.ratingVersion === currentRatingVersion);
+}
+
+export function mockStatSummary(player) {
+  const sample = seasonSample(player);
+  return sample ? 'IPL 2026 · ' + statSummary(player,sample) : 'No matched IPL 2026 appearances';
+}
+
+export function statSummary(player,stats = player[6]) {
   if (!stats) return 'No matched IPL stats';
   const [matches,runs,balls,outs,wickets,legal,conceded] = stats;
   const performance = [];
@@ -156,7 +170,7 @@ function evaluate(entries, selection) {
 function squadEntries(room,team) {
   return roster(room,team).map(entry => {
     const player = playerAt(room,entry.lot);
-    const stats = skills(player);
+    const stats = roomSkills(room,player);
     return {...entry,player,role:roleGroup(player[2]),style:bowlingStyle(player),...stats,
       rating:roomPlayerRatingParts(room,player,stats)};
   });
@@ -201,12 +215,12 @@ export function auctionHighlights(room) {
   let highest = null;
   let best = null;
   for (const entry of room.results) {
-    if (!entry.team) continue;
+    if (!entry.team || entry.retained) continue;
     const player = playerAt(room,entry.lot);
-    const value = performanceRating(player) / Math.sqrt(entry.price / 100);
+    const value = performanceRating(player,roomSkills(room,player)) / Math.sqrt(entry.price / 100);
     const result = {...entry,player,value};
     if (!highest || entry.price > highest.price) highest = result;
-    if (player[6] && (!best || value > best.value)) best = result;
+    if ((isMock(room) ? seasonSample(player) : player[6]) && (!best || value > best.value)) best = result;
   }
   if (room.lead && room.status !== 'finished' && (!highest || room.price > highest.price)) {
     highest = {team:room.lead,price:room.price,player:playerAt(room),live:true};

@@ -2,6 +2,7 @@
 
 Usage: python scripts/import-recent-form.py ipl_json.zip people.csv names.csv
 Run from the repository root and redirect stdout to public/recent-form.js.
+Pass a fourth argument (for example, 2026) to export one complete season instead.
 """
 
 import csv
@@ -17,6 +18,8 @@ from pathlib import Path
 def key(name):
     return re.sub(r'[^a-z0-9]', '', unicodedata.normalize('NFKD', name).lower())
 
+
+season = sys.argv[4] if len(sys.argv) > 4 else None
 
 dismissals = {'bowled', 'caught', 'caught and bowled', 'lbw', 'stumped', 'hit wicket'}
 appearances = defaultdict(list)
@@ -68,6 +71,7 @@ aliases = {
     'maheeshtheekshana': 'M Theekshana', 'mayankagarawal': 'MA Agarwal',
     'rahultripathi': 'RA Tripathi', 'jacobduffy': 'JA Duffy', 'matthenry': 'MJ Henry',
     'spencerjohnson': 'SH Johnson',
+
 }
 modules = ['active-players.js', 'ranked-players.js', 'players.js', 'experienced.js', 'custom-players.js']
 rows = {}
@@ -77,11 +81,23 @@ for module in modules:
             row = json.loads(line.strip().rstrip(','))
             rows.setdefault(key(row[0]), row)
 
+if season:
+    mock_source = Path('public/mock-auction.js').read_text()
+    for line in mock_source.splitlines():
+        if line.lstrip().startswith('["'):
+            row = json.loads(line.strip().rstrip(','))
+            rows.setdefault(key(row[0]), row)
+        elif re.match(r'^  [A-Z]{3}:', line):
+            _, squad = json.loads(line.split(':',1)[1].strip().rstrip(','))
+            for name in squad:
+                name = name.rstrip('*')
+                rows.setdefault(key(name), [name,None,None,None,None,None,None])
+
 recent = {}
 unmatched = []
 for name, row in rows.items():
     identifiers = names[key(aliases.get(name, name))]
-    if len(identifiers) != 1 and row[6]:
+    if len(identifiers) != 1 and len(row) > 6 and row[6]:
         candidates = identifiers or appearances.keys()
         matches = {identifier for identifier in candidates
                    if len((sample := [stats for date, _, stats in appearances[identifier]
@@ -90,17 +106,35 @@ for name, row in rows.items():
         if len(matches) == 1:
             identifiers = matches
     if len(identifiers) != 1:
-        if row[6]:
+        if len(row) > 6 and row[6]:
             unmatched.append(row[0])
         continue
-    matches = sorted(appearances[next(iter(identifiers))])[-10:]
-    recent[name] = [matches[0][0], matches[-1][0], len(matches),
-                    *(sum(column) for column in zip(*(stats for _, _, stats in matches)))]
+    matches = sorted(appearances[next(iter(identifiers))])
+    matches = [entry for entry in matches if entry[0][:4] == season] if season else matches[-10:]
+    if not matches:
+        continue
+    figures = [len(matches), *(sum(column) for column in zip(*(stats for _, _, stats in matches)))]
+    recent[name] = figures if season else [matches[0][0], matches[-1][0], *figures]
+
+if season:
+    variants = {
+        'mohdarshadkhan': 'arshadkhan', 'varunchakaravarthy': 'varunchakravarthy',
+        'smaranravichandran': 'smaranravichandaran', 'yudhvirsingh': 'yudhvircharak',
+        'lungisaningidi': 'lungingidi', 'amanraoperala': 'amanrao',
+        'vaibhavsooryavanshi': 'vaibhavsuryavanshi', 'mohammedshami': 'mohammadshami',
+    }
+    for name, alternate in variants.items():
+        if name not in recent and alternate in recent:
+            recent[name] = recent[alternate]
 
 print('Players with recorded form:', len(recent), file=sys.stderr)
 print('Unmatched players with historical aggregates:', ', '.join(unmatched), file=sys.stderr)
-print('// Last 10 IPL appearances from Cricsheet. See README for source and refresh command.')
-print('export const recentForm = {')
+if season:
+    print('// IPL ' + season + ' season aggregates from Cricsheet. See README for source and refresh command.')
+    print('export const seasonForm = {')
+else:
+    print('// Last 10 IPL appearances from Cricsheet. See README for source and refresh command.')
+    print('export const recentForm = {')
 for name, stats in sorted(recent.items()):
     print('  ' + json.dumps(name) + ': ' + json.dumps(stats, separators=(',', ':')) + ',')
 print('};')

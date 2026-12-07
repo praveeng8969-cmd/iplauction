@@ -25,6 +25,12 @@ Deploy through Vercel Functions. Set `ROOM_BRIDGE_URL`, `ROOM_BRIDGE_TOKEN`, and
 
 New rooms and Solo Practice start each lot with ten seconds. Hosts can choose a different duration in Room settings. Each accepted bid adds up to five seconds, capped at the configured lot duration. In a ten-second room, a bid with eight seconds left returns the timer to ten seconds, while a bid with two seconds left brings it to seven. Repeated taps while a bid is being sent are combined.
 
+## 2026 Mock Auction
+
+Host a mock of the IPL 2027 Player Auction scheduled for 16 December 2026. The mode uses the [published franchise purses](https://www.iplt20.com/auction/2027), [retained squads](https://www.iplt20.com/news/article/tata-ipl-2027-player-retentions-announced), and 100 players from the [official auction shortlist](https://www.iplt20.com/news/article/tata-ipl-2027-player-auction-list-announced). It keeps all 76 capped players and the 24 remaining players with the most IPL appearances. Purses and starting squads are a snapshot. Teams can hold up to 25 players and eight overseas players.
+
+Individual ratings and lineup skills use IPL 2026 batting and bowling records. Small samples are weighted toward a baseline and ratings are provisional below four recorded appearances. To refresh the season data, run `python scripts/import-recent-form.py ipl_json.zip people.csv names.csv 2026 > public/mock-season-form.js` with the Cricsheet downloads above.
+
 ## Unsold round, trades, and finishing
 
 - First-round unsold players come back once at the same reserve. Bidding ends early if every active franchise fills all 15 slots.

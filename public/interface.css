@@ -681,3 +681,16 @@ dialog { background: #151d28; border-color: #455168; }
     transition: none !important;
   }
 }
+
+.room-entry-actions { display: grid; grid-template-columns: repeat(2,minmax(0,1fr)); gap: 10px; }
+.room-entry-actions button { min-height: 48px; font-size: 15px; }
+#room-back { margin-bottom: 12px; }
+.auction-format { margin: 0 0 14px; padding: 0; border: 0; }
+.auction-format legend { margin-bottom: 6px; font-size: 13px; font-weight: 650; }
+.auction-format label { display: flex; align-items: center; gap: 10px; padding: 9px 10px; margin-bottom: 5px; border: 1px solid var(--edge); border-radius: 8px; cursor: pointer; }
+.auction-format label:has(:checked) { border-color: #d5a655; background: #d5a65514; }
+.auction-format small, .team-option small { display: block; margin-top: 3px; color: var(--muted); font-size: 11px; font-weight: 500; }
+.retained-preview { margin: 8px 0; padding: 9px 10px; border: 1px solid var(--edge); border-radius: 8px; font-size: 13px; }
+.retained-preview summary { cursor: pointer; }
+.retained-preview ul { max-height: 138px; overflow: auto; padding-left: 20px; color: var(--muted); line-height: 1.5; }
+#room-recent { margin-top: 9px; }

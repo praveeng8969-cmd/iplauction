@@ -4,6 +4,8 @@ import { customPlayers } from './custom-players.js';
 import { rankedPlayers } from './ranked-players.js';
 import { activePlayers, adjustedActivePlayers } from './active-players.js';
 
+import { mockFormat, mockShortlist, mockTeams } from './mock-auction.js';
+
 export const teams = [
   ['CHE','Chennai Super Kings','#f6c54d'], ['MUM','Mumbai Indians','#65a9ff'],
   ['BLR','Royal Challengers Bengaluru','#f6757f'], ['KOL','Kolkata Knight Riders','#b192ff'],
@@ -49,9 +51,40 @@ export const categoryNames = {
   UBAT:'Uncapped batter', UAR:'Uncapped all-rounder', UWK:'Uncapped wicketkeeper',
   UFAST:'Uncapped fast bowler', USPIN:'Uncapped spinner'
 };
+export const isMock = room => room?.pool === mockFormat;
+export const mockPurse = team => mockTeams[team]?.[0];
+const nameKey = name => name.toLowerCase().replace(/[^a-z0-9]/g,'');
+const knownPlayers = new Map([...auctionPlayers,...experiencedPlayers,...customPlayers,...players]
+  .map(player => [nameKey(player[0]),player]));
+const mockAliases = {
+  mohdarshadkhan:'arshadkhan',
+  varunchakaravarthy:'varunchakravarthy',
+  smaranravichandran:'smaranravichandaran'
+};
+function mockPlayer(name,country,role,price,set,category) {
+  const key = nameKey(name);
+  const existing = knownPlayers.get(mockAliases[key] ?? key);
+  const initials = name.split(/\s+/).slice(0,2).map(part => part[0]).join('');
+  return [name,country,role,price,initials,set,existing?.[6] ?? null,category];
+}
+
+const mockPool = mockShortlist.map(([name,country,role,price,set,status]) => {
+  const code = {'Batter':'BAT','Wicketkeeper':'WK','All-rounder':'AR','Fast bowler':'FAST','Spin bowler':'SPIN'}[role];
+  return mockPlayer(name,country,role,price,set,status === 'Capped' ? code : 'U'+code);
+});
+
+const mockRetentions = Object.entries(mockTeams).flatMap(([team,[,names]]) => names.map(entry => {
+  const overseas = entry.endsWith('*');
+  const name = overseas ? entry.slice(0,-1) : entry;
+  const key = nameKey(name);
+  const existing = knownPlayers.get(mockAliases[key] ?? key);
+  const country = overseas && existing?.[1] !== 'India' ? existing?.[1] ?? 'Overseas' : overseas ? 'Overseas' : 'India';
+  return [team,mockPlayer(name,country,existing?.[2] ?? 'Fast bowler',0,'Retained',existing?.[7])];
+}));
+
 export const playerCategory = player => categoryNames[player?.[7]] ?? player?.[2] ?? '';
-export const orderedPool = room => [currentPool,activeRankedPool,formerRankedPool,customPool,'ipl-experienced-v1'].includes(room.pool);
-const basePoolFor = room => room.pool === currentPool ? players : room.pool === activeRankedPool ? activePlayers : room.pool === formerRankedPool ? rankedPlayers : room.pool === customPool ? customPlayers : room.pool === 'ipl-experienced-v1' ? experiencedPlayers : room.pool === 'ipl-2026' ? auctionPlayers : legacyPlayers;
+export const orderedPool = room => [currentPool,activeRankedPool,formerRankedPool,customPool,'ipl-experienced-v1',mockFormat].includes(room.pool);
+const basePoolFor = room => isMock(room) ? mockPool : room.pool === currentPool ? players : room.pool === activeRankedPool ? activePlayers : room.pool === formerRankedPool ? rankedPlayers : room.pool === customPool ? customPlayers : room.pool === 'ipl-experienced-v1' ? experiencedPlayers : room.pool === 'ipl-2026' ? auctionPlayers : legacyPlayers;
 export const poolFor = room => room.guestPlayers?.length ? [...basePoolFor(room),...room.guestPlayers] : basePoolFor(room);
 export const lotCount = room => room.lotTotal ?? room.order?.length ?? poolFor(room).length;
 export const varietyBonus = 500;
@@ -59,6 +92,7 @@ export const lotSet = (room,lot,player) => room.reauctionStart != null && lot >=
   ? 'Unsold round' : player?.[5];
 export function playerAt(room,lot=room.lot) {
   if (room.catalog) return room.catalog[lot];
+  if (isMock(room) && lot < 0) return mockRetentions[-lot-1]?.[1];
   const index = room.order?.[lot] ?? lot;
   const pool = basePoolFor(room);
   return pool[index] ?? room.guestPlayers?.[index - pool.length];
@@ -66,6 +100,10 @@ export function playerAt(room,lot=room.lot) {
 export const lotBase = room => playerAt(room)?.[3] ?? room.base;
 export const lotDuration = room => (room.settings?.seconds ?? duration / 1000) * 1000;
 export const squadLimit = room => room?.settings?.squad ?? maxSquad;
+export const overseasCount = (room, team) =>
+  roster(room,team).filter(({lot}) => playerAt(room,lot)[1] !== 'India').length;
+export const mockSquadLimit = 25;
+export const mockOverseasLimit = 8;
 export const mysteryLot = (room, lot = room.lot) => Boolean(playerAt(room,lot)?.[7] !== 'GUEST' && room.reauctionStart == null && !orderedPool(room) && room.settings?.mystery && [4, 9, 14].includes(lot));
 
 export function roleGroup(label) {
@@ -97,14 +135,18 @@ function shuffleLots(pool) {
 
 // Stable sorting keeps the random order inside each source set.
 export function restoreSetOrder(room) {
-  if (![currentPool,activeRankedPool,formerRankedPool,customPool].includes(room.pool) || !room.order) return;
+  if (![currentPool,activeRankedPool,formerRankedPool,customPool,mockFormat].includes(room.pool) || !room.order) return;
   const pool = poolFor(room);
   room.order.sort((a,b) => pool[a][5].localeCompare(pool[b][5]));
 }
 
-export function makeRoom(code, mode, team, name, now) {
-  const room = {code, mode, pool:currentPool, status:'waiting', lot:0, deadline:null, nextAt:null, lead:null, price:0,
+export function makeRoom(code, mode, team, name, now, format) {
+  const room = {code, mode, pool:format === mockFormat ? mockFormat : currentPool, status:'waiting', lot:0, deadline:null, nextAt:null, lead:null, price:0,
     seats:{[team]:name}, host:team, events:[], eventId:0, results:[], raised:[]};
+  if (isMock(room)) {
+    room.settings = {seconds:duration / 1000,mystery:false,bonus:false,squad:mockSquadLimit};
+    room.results = mockRetentions.map(([team],index) => ({lot:-index-1,team,price:0,retained:true}));
+  }
   room.order = shuffleLots(poolFor(room));
   restoreSetOrder(room);
   addEvent(room,{kind:'room'});
@@ -124,7 +166,7 @@ export function startLot(room, now) {
 }
 
 export function balance(room, team) {
-  return (room.settings?.purse ?? purse) + earnedBonus(room,team) + (room.tradeCash?.[team] ?? 0)
+  return (isMock(room) ? mockPurse(team) ?? 0 : room.settings?.purse ?? purse) + earnedBonus(room,team) + (room.tradeCash?.[team] ?? 0)
     - room.results.reduce((total, result) => result.team === team ? total + result.price : total, 0);
 }
 
@@ -143,6 +185,9 @@ export function bid(room, team, amount, now) {
   if (room.lead === team) return 'Your table already leads.';
   if (amount !== nextBid(room)) return 'The bid changed. Check the current price and try again.';
   if (roster(room, team).length >= squadLimit(room)) return 'Your squad is full.';
+  if (isMock(room) && playerAt(room)[1] !== 'India' && overseasCount(room,team) >= mockOverseasLimit) {
+    return 'Your overseas slots are full.';
+  }
   if (amount > balance(room, team)) return 'Your remaining purse is too low.';
   room.lead = team;
   room.price = amount;

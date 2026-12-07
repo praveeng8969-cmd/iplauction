@@ -1,8 +1,8 @@
-import { teams, poolFor, lotCount, lotSet, playerCategory, duration, lotDuration, lotBase, mysteryLot, playerAt, squadLimit, tradeLimit, tradeLots, canTrade, canRequestFinish, earnedBonus, format, makeRoom, balance, roster, nextBid, bid, advance, practiceBid } from './game.js';
+import { teams, poolFor, lotCount, lotSet, playerCategory, duration, lotDuration, lotBase, mysteryLot, playerAt, squadLimit, tradeLimit, tradeLots, canTrade, canRequestFinish, earnedBonus, format, makeRoom, balance, roster, nextBid, bid, advance, practiceBid, isMock, overseasCount, mockOverseasLimit } from './game.js';
 import { onlineRooms } from './rooms.js';
 import { giphyIdPattern, stickers, stickerLimit } from './stickers.js';
 import { featuredGifs, gifCategories, separateGifPacks, gifMedia, giphySearchResults } from './gifs.js';
-import { finalStandings, selectedXI, statSummary, recentStatSummary, roomPlayerRatingParts, auctionHighlights } from './scoring.js';
+import { finalStandings, selectedXI, statSummary, recentStatSummary, mockStatSummary, roomPlayerRatingParts, auctionHighlights } from './scoring.js';
 
 const $ = id => document.getElementById(id);
 const gavel = '<path d="m8 13 5-5m-7 2 6-6 3 3-6 6zm5 5 6-6 3 3-6 6zm4 0 6 6M3 21h9"/>';
@@ -127,7 +127,7 @@ function renderStage() {
 
   if (status === 'waiting') {
     const seats = Object.keys(room.seats).length;
-    $('stage').innerHTML = '<div class="stage-board lobby-stage"><h2>Auction lobby</h2>' +
+    $('stage').innerHTML = '<div class="stage-board lobby-stage"><h2>' + (isMock(room) ? '2026 Mock Auction' : 'Auction lobby') + '</h2>' +
       '<p class="player-meta">' + seats + ' of ' + teams.length + ' franchises seated</p>' +
       '<p class="stage-note">' + (seats < 2 ? 'Invite one more manager to start bidding.' :
         'Bidding begins when the host starts the auction.') + '</p></div>';
@@ -147,7 +147,7 @@ function renderStage() {
   const finished = status === 'finished';
   if (finished) {
     $('stage').innerHTML = '<div class="stage-board lobby-stage"><h2>Auction complete</h2>' +
-      '<p class="player-meta">' + room.results.filter(result => result.team).length + ' players sold</p>' +
+      '<p class="player-meta">' + room.results.filter(result => result.team && !result.retained).length + ' players sold</p>' +
       '<p class="stage-note">Open Results to see the standings and every playing XI.</p></div>';
     return;
   }
@@ -269,10 +269,10 @@ function feedItem(entry) {
 
 function rosterRows(id) {
   const signings = roster(room,id);
-  return signings.length ? signings.map(({lot,price}) => {
+  return signings.length ? signings.map(({lot,price,retained}) => {
     const player = playerAt(room,lot);
     return '<div class="lineup-row"><div><strong>' + player[0] + '</strong><small>' + player[2]
-      + '</small></div><b>' + format(price) + '</b></div>';
+      + '</small></div><b>' + (retained ? 'Retained' : format(price)) + '</b></div>';
   }).join('') : '<p class="empty">No players signed yet.</p>';
 }
 
@@ -287,11 +287,11 @@ function renderResultTeam() {
   const starters = new Set([...result.entries.map(entry => entry.lot),result.impact?.lot]);
   const attack = new Set(result.attack.map(entry => entry.lot));
   const bench = roster(room,result.id).filter(({lot}) => !starters.has(lot));
-  const row = ({player,lot,price,rating},index) => {
+  const row = ({player,lot,price,rating,retained},index) => {
     const duties = result.impact?.lot === lot ? 'Impact Player · ' + player[2] :
       ['No. ' + (index+1),lot === result.keeper?.lot ? 'WK' : player[2],
         attack.has(lot) ? 'Bowling option' : ''].filter(Boolean).join(' · ');
-    return ratedPlayerRow(player,duties,rating,format(price));
+    return ratedPlayerRow(player,duties,rating,retained ? 'Retained' : format(price));
   };
   const breakdown = result.compositionParts.map(([label,points,max]) =>
     '<div><dt>' + label + '</dt><dd>' + points.toFixed(2) + ' / ' + max.toFixed(2) +
@@ -308,10 +308,10 @@ function renderResultTeam() {
     (result.entries.length ? result.entries.map(row).join('') : '<p class="empty">No players signed.</p>') +
     (result.impact ? '<h3 class="list-heading">Impact Player</h3>' + row(result.impact) : '') +
     (bench.length ? '<h3 class="list-heading">Bench</h3>' +
-      bench.map(({lot,price}) => {
+      bench.map(({lot,price,retained}) => {
         const player = playerAt(room,lot);
         return '<div class="lineup-row"><div><strong>' + player[0] + '</strong><small>' + player[2] +
-          '</small></div><b>' + format(price) + '</b></div>';
+          '</small></div><b>' + (retained ? 'Retained' : format(price)) + '</b></div>';
       }).join('') : '');
 }
 
@@ -520,7 +520,7 @@ function renderReport(view = report) {
     '<p class="empty">No auction activity yet.</p>';
   if (view === 'teams') {
     return '<h3 class="list-heading">Available purse</h3>' + teams.map(([id,name]) => {
-      const empty = shared() && !Object.hasOwn(room.seats,id);
+      const empty = shared() && !isMock(room) && !Object.hasOwn(room.seats,id);
       return '<div class="report-team">' + crest(teamById[id]) + '<span><strong>' + name +
         '</strong><small>' + (empty ? 'Open table' : roster(room,id).length + '/' + squadLimit(room) + ' signed') +
         '</small></span><b>' + (empty ? '—' : format(balance(room,id))) + '</b></div>';
@@ -528,7 +528,7 @@ function renderReport(view = report) {
   }
   if (view === 'sold' || view === 'unsold') {
     const sold = view === 'sold';
-    const results = room.results.filter(entry => Boolean(entry.team) === sold).reverse();
+    const results = room.results.filter(entry => !entry.retained && Boolean(entry.team) === sold).reverse();
     return '<h3 class="list-heading">' + results.length + (sold ? ' sold' : ' unsold') + '</h3>' +
       (results.length ? results.map(({lot,team,price}) => {
         const player = playerAt(room,lot);
@@ -545,12 +545,14 @@ function renderReport(view = report) {
 }
 
 function ratedPlayerRow(player, duty, rating, salePrice = '') {
+  const details = isMock(room)
+    ? ' · ' + mockStatSummary(player) + '</small><small>2026 season performance'
+    : ' · ' + statSummary(player) + '</small><small>' + recentStatSummary(player) +
+      '</small><small>Performance ' + rating.performance.toFixed(2) +
+      '/5 · Track record ' + rating.trackRecord.toFixed(2) + '/2.5 · Demand ' + rating.demand.toFixed(2) +
+      '/2.5' + (rating.adjustment ? ' · Manual adjustment +' + rating.adjustment.toFixed(2) : '');
   return '<div class="lineup-row rated-player"><div><strong>' + player[0] + '</strong><small>' + duty +
-    ' · ' + statSummary(player) + '</small><small>' + recentStatSummary(player) +
-    '</small><small>Performance ' + rating.performance.toFixed(2) +
-    '/5 · Track record ' + rating.trackRecord.toFixed(2) + '/2.5 · Demand ' + rating.demand.toFixed(2) +
-    '/2.5' + (rating.adjustment ? ' · Manual adjustment +' + rating.adjustment.toFixed(2) : '') +
-    '</small></div><b>' + rating.total.toFixed(2) + '/10' + (rating.provisional ? '<small>Provisional</small>' : '') +
+    details + '</small></div><b>' + rating.total.toFixed(2) + '/10' + (rating.provisional ? '<small>Provisional</small>' : '') +
     (salePrice ? '<small>' + salePrice + '</small>' : '') + '</b></div>';
 }
 
@@ -560,7 +562,10 @@ function renderRatingList() {
   const rows = poolFor(room).filter(player => player[0].toLowerCase().includes(query))
     .map(player => ({player,rating:roomPlayerRatingParts(room,player)}))
     .sort((a,b) => b.rating.total - a.rating.total || a.player[0].localeCompare(b.player[0]));
-  $('stats-items').innerHTML = '<p class="results-method">Recent form covers up to 10 recorded IPL appearances. Ratings use 2022–26 match records and published IPL prices.</p>' +
+  const method = isMock(room)
+    ? 'Mock ratings use IPL 2026 match performance. Fewer than four appearances gives a provisional rating.'
+    : 'Recent form covers up to 10 recorded IPL appearances. Ratings use 2022–26 match records and published IPL prices.';
+  $('stats-items').innerHTML = '<p class="results-method">' + method + '</p>' +
     (rows.length ? rows.map(({player,rating}) => ratedPlayerRow(player,player[2],rating)).join('') :
       '<p class="empty">No players match your search.</p>');
 }
@@ -583,7 +588,7 @@ function renderStats() {
 }
 
 function showSale(result) {
-  if (!result?.team) return;
+  if (!result?.team || result.retained) return;
   const key = room.code + ':' + result.lot;
   if (saleKey === key) return;
   const player = playerAt(room,result.lot);
@@ -760,8 +765,11 @@ function renderActivity() {
   if (room.status === 'waiting') {
     const settings = room.settings;
     const extras = [settings.mystery ? 'Mystery lots' : '',settings.bonus ? 'Variety bonus' : ''].filter(Boolean);
-    $('upcoming').innerHTML = '<small>ROOM SETTINGS</small><strong>' + settings.seconds + 's timer · ' + format(settings.purse) +
-      ' purse</strong><span>' + squadLimit(room) + ' player slots' + (extras.length ? ' · ' + extras.join(' · ') : '') + '</span>';
+    $('upcoming').innerHTML = isMock(room)
+      ? '<small>2026 MOCK AUCTION</small><strong>' + lotCount(room) + ' shortlisted players</strong><span>' + settings.seconds +
+        's timer · 25 squad places · 8 overseas max</span>'
+      : '<small>ROOM SETTINGS</small><strong>' + settings.seconds + 's timer · ' + format(settings.purse) +
+        ' purse</strong><span>' + squadLimit(room) + ' player slots' + (extras.length ? ' · ' + extras.join(' · ') : '') + '</span>';
   } else {
     const remaining = room.finishRequested ? 0 : (room.upcoming?.length ?? lotCount(room) - room.lot - 1);
     $('upcoming').innerHTML = '<small>PLAYER POOL</small><strong>' +
@@ -793,11 +801,15 @@ function renderDock() {
   const finished = room.status === 'finished';
   $('my-table').innerHTML = crest(team) + '<div><small>Your franchise</small><strong>' + team[1] + '</strong></div>';
   $('my-table').style.setProperty('--team',team[2]);
-  $('my-stats').innerHTML = stat('Purse',format(balance(room,myId))) + stat('Squad',count + ' / ' + limit);
+  const mock = isMock(room);
+  const overseas = mock ? overseasCount(room,myId) : 0;
+  const overseasFull = mock && overseas >= mockOverseasLimit && playerAt(room)?.[1] !== 'India';
+  $('my-stats').innerHTML = stat('Purse',format(balance(room,myId))) + stat('Squad',count + ' / ' + limit) +
+    (mock ? stat('Overseas',overseas + ' / ' + mockOverseasLimit) : '');
   $('pass').disabled = !turn || passed || room.lead === myId;
   $('pass').textContent = passed ? 'Passed' : 'Pass';
   const review = room.status === 'review';
-  $('bid').disabled = (!turn && !finished && !review) || (turn && (passed || (room.lead !== myId && amount > balance(room,myId)) || count >= limit));
+  $('bid').disabled = (!turn && !finished && !review) || (turn && (passed || (room.lead !== myId && amount > balance(room,myId)) || count >= limit || overseasFull));
   const stageLabel = {waiting:'Waiting for host',paused:'Paused',result:'Lot closed'};
   $('podium-replay').hidden = !finished || !standings.some(entry => entry.rank);
   const button = $('bid');
@@ -806,7 +818,7 @@ function renderDock() {
   button.dataset.state = leading ? 'leading' : ready ? 'bidding' : 'other';
   $('bid-label').textContent = finished ? 'Results' : review ? (room.confirmed.includes(myId) ? 'View lineup' : 'Pick playing XI') :
     !turn ? stageLabel[room.status] : leading ? 'You lead' : count >= limit ? 'Squad full' :
-    passed ? 'Passed' : amount > balance(room,myId) ? 'Purse too low' : 'Bid';
+    overseasFull ? 'Overseas full' : passed ? 'Passed' : amount > balance(room,myId) ? 'Purse too low' : 'Bid';
   $('bid-price').hidden = !ready && !leading;
   $('bid-price').textContent = ready || leading ? format(leading ? room.price : amount) : '';
 }
@@ -907,7 +919,7 @@ function renderFinish() {
 }
 
 function renderManagers() {
-  $('guest-player-form').hidden = !roomIsHost || !canRequestFinish(room);
+  $('guest-player-form').hidden = !roomIsHost || !canRequestFinish(room) || isMock(room);
   const key = JSON.stringify([room.code,Object.entries(room.seats)]);
   if (managerListKey !== key) {
     managerListKey = key;
@@ -944,7 +956,7 @@ function setTradeOptions(select,placeholder,options) {
 }
 
 function playerOptions(id) {
-  return roster(room,id).map(({lot,price}) => [playerAt(room,lot)[0] + ' · ' + format(price),lot]);
+  return roster(room,id).map(({lot,price,retained}) => [playerAt(room,lot)[0] + ' · ' + (retained ? 'Retained' : format(price)),lot]);
 }
 
 function syncTradeForm() {
@@ -959,7 +971,7 @@ function syncTradeForm() {
 }
 
 function tradeCashLabel(cash,from,to) {
-  return cash === 0 ? 'Equal total winning bids. No cash needed.' :
+  return cash === 0 ? 'No cash needed.' :
     franchiseCodes[cash > 0 ? from : to] + ' pays ' + format(Math.abs(cash)) + ' from the purse.';
 }
 
