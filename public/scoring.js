@@ -1,4 +1,4 @@
-import { playerAt, playerCategory, roleGroup, roster, teams } from './game.js';
+import { currentRatingVersion, playerAt, playerCategory, roleGroup, roster, teams } from './game.js';
 
 import { marketValues } from './market-values.js';
 import { recentForm } from './recent-form.js';
@@ -40,7 +40,7 @@ function performanceRating(player, {batting,bowling,secondSkill} = skills(player
   }
 }
 
-export function playerRatingParts(player, stats = skills(player)) {
+export function playerRatingParts(player, stats = skills(player), applyAdjustment = true) {
   const market = iplMarketPrice(player);
   const matches = player[6]?.[0];
   const performance = .5 * performanceRating(player,stats);
@@ -48,11 +48,16 @@ export function playerRatingParts(player, stats = skills(player)) {
   const trackRecord = matches == null ? .625 : 2.5 * Math.min(1,Math.sqrt(matches / 70));
   // Published prices measure auction demand. Use a provisional baseline when the price is missing.
   const demand = market == null ? .875 : 2.5 * scale(Math.log(market),Math.log(30),Math.log(2000));
-  return {performance,trackRecord,demand,total:performance + trackRecord + demand,
+  const calculated = performance + trackRecord + demand;
+  const total = applyAdjustment && player[7] !== 'GUEST' && playerKey(player[0]) === 'davidwarner' ?
+    7.50 : calculated;
+  return {performance,trackRecord,demand,adjustment:total - calculated,total,
     provisional:matches == null || market == null};
 }
 
 export const playerRating = player => playerRatingParts(player).total;
+export const roomPlayerRatingParts = (room,player,stats) => playerRatingParts(player,stats,
+  room.status !== 'finished' || room.ratingVersion === currentRatingVersion);
 
 export function statSummary(player) {
   const stats = player[6];
@@ -153,7 +158,7 @@ function squadEntries(room,team) {
     const player = playerAt(room,entry.lot);
     const stats = skills(player);
     return {...entry,player,role:roleGroup(player[2]),style:bowlingStyle(player),...stats,
-      rating:playerRatingParts(player,stats)};
+      rating:roomPlayerRatingParts(room,player,stats)};
   });
 }
 

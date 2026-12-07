@@ -181,3 +181,14 @@ export const activePlayers = [
   ["Vignesh Puthur","India","Spin bowler",30,"VP","Set 18",[5,0,0,0,6,72,109],"SPIN","RR"],
   ["Shreyas Gopal","India","Spin bowler",75,"SG","Set 18",[4,9,7,0,4,60,101],"SPIN","CSK"],
 ];
+
+// Re-seed the batter lots for new rooms without changing saved v2 lot indexes.
+const warner = activePlayers.find(player => player[0] === 'David Warner');
+const batters = activePlayers.filter(player => player[7] === 'BAT' && player !== warner);
+batters.splice(batters.findIndex(player => player[0] === 'Shimron Hetmyer'),0,warner);
+
+export const adjustedActivePlayers = activePlayers.map(player => {
+  if (player[7] !== 'BAT') return player;
+  const next = batters.shift();
+  return next[5] === player[5] ? next : [...next.slice(0,5),player[5],...next.slice(6)];
+});

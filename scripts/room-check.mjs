@@ -1,10 +1,10 @@
 import assert from 'node:assert/strict';
 import { localDatabase } from './database.mjs';
 import worker from '../dist/server/index.js';
-import { advance, balance, roster, bid as placeBid, currentPool, lotCount, makeRoom, nextBid, playerAt, players, squadLimit, teams } from '../public/game.js';
+import { advance, balance, roster, bid as placeBid, currentPool, currentRatingVersion, lotCount, makeRoom, nextBid, playerAt, players, squadLimit, teams } from '../public/game.js';
 
 import { gifCategories, featuredGifs, giphySearchResults } from '../public/gifs.js';
-import { bestXI, selectedXI, finalStandings, auctionHighlights, playerRating, playerRatingParts, iplMarketPrice, recentStatSummary } from '../public/scoring.js';
+import { bestXI, selectedXI, finalStandings, auctionHighlights, playerRating, playerRatingParts, iplMarketPrice, recentStatSummary, roomPlayerRatingParts } from '../public/scoring.js';
 
 const origin = 'http://localhost:4173';
 const env = {DB:localDatabase(),GUEST_SESSION_KEY:'local-integration-test-key'};
@@ -535,6 +535,17 @@ assert.equal((await guestLotAction('bid',guestCookie,{lot:onStage.lot,amount:125
 const player = name => players.find(entry => entry[0] === name);
 const kohli = player('Virat Kohli');
 const bumrah = player('Jasprit Bumrah');
+const warner = player('David Warner');
+assert.equal(playerRating(warner),7.50);
+assert.equal(warner[5],'Set 04');
+assert.equal(roomPlayerRatingParts({status:'review'},warner).total,7.50);
+assert.equal(roomPlayerRatingParts({status:'finished',ratingVersion:currentRatingVersion},warner).total,7.50);
+assert.equal(roomPlayerRatingParts({status:'finished'},warner).total.toFixed(2),'5.88');
+assert.equal(playerRating(['David Warner','India','Batter',30,'DW','Guest lot',null,'GUEST']),4);
+const earlierRankedRoom = {pool:'ipl-ranked-v2'};
+const earlierWarner = Array.from({length:lotCount(earlierRankedRoom)},(_,lot) => playerAt(earlierRankedRoom,lot))
+  .find(entry => entry[0] === 'David Warner');
+assert.equal(earlierWarner[5],'Set 10');
 assert.ok(players.every(entry => recentStatSummary(entry).startsWith('Recent IPL ·')));
 assert.match(recentStatSummary(kohli),/Last 10 matches.*runs.*SR/);
 assert.match(recentStatSummary(bumrah),/Last 10 matches.*wkts.*Econ/);
@@ -557,9 +568,9 @@ assert.equal(kohliParts.trackRecord,2.5);
 assert.equal(kohliParts.demand,2.5);
 assert.equal(kohliParts.total,playerRating(kohli));
 assert.ok(players.every(entry => {
-  const {performance,trackRecord,demand,total} = playerRatingParts(entry);
+  const {performance,trackRecord,demand,adjustment,total} = playerRatingParts(entry);
   return performance <= 5 && trackRecord <= 2.5 && demand <= 2.5 &&
-    total === performance + trackRecord + demand;
+    total === performance + trackRecord + demand + adjustment;
 }));
 assert.equal(playerRatingParts(['No matching data','India','Batter',30]).provisional,true);
 assert.equal(playerRatingParts(['No matching data','India','Batter',30]).demand,.875);

@@ -2,7 +2,7 @@ import { teams, poolFor, lotCount, lotSet, playerCategory, duration, lotDuration
 import { onlineRooms } from './rooms.js';
 import { giphyIdPattern, stickers, stickerLimit } from './stickers.js';
 import { featuredGifs, gifCategories, separateGifPacks, gifMedia, giphySearchResults } from './gifs.js';
-import { finalStandings, selectedXI, statSummary, recentStatSummary, playerRatingParts, auctionHighlights } from './scoring.js';
+import { finalStandings, selectedXI, statSummary, recentStatSummary, roomPlayerRatingParts, auctionHighlights } from './scoring.js';
 
 const $ = id => document.getElementById(id);
 const gavel = '<path d="m8 13 5-5m-7 2 6-6 3 3-6 6zm5 5 6-6 3 3-6 6zm4 0 6 6M3 21h9"/>';
@@ -549,7 +549,8 @@ function ratedPlayerRow(player, duty, rating, salePrice = '') {
     ' · ' + statSummary(player) + '</small><small>' + recentStatSummary(player) +
     '</small><small>Performance ' + rating.performance.toFixed(2) +
     '/5 · Track record ' + rating.trackRecord.toFixed(2) + '/2.5 · Demand ' + rating.demand.toFixed(2) +
-    '/2.5</small></div><b>' + rating.total.toFixed(2) + '/10' + (rating.provisional ? '<small>Provisional</small>' : '') +
+    '/2.5' + (rating.adjustment ? ' · Manual adjustment +' + rating.adjustment.toFixed(2) : '') +
+    '</small></div><b>' + rating.total.toFixed(2) + '/10' + (rating.provisional ? '<small>Provisional</small>' : '') +
     (salePrice ? '<small>' + salePrice + '</small>' : '') + '</b></div>';
 }
 
@@ -557,7 +558,7 @@ function renderRatingList() {
   if (room.status !== 'finished') return;
   const query = $('rating-search').value.trim().toLowerCase();
   const rows = poolFor(room).filter(player => player[0].toLowerCase().includes(query))
-    .map(player => ({player,rating:playerRatingParts(player)}))
+    .map(player => ({player,rating:roomPlayerRatingParts(room,player)}))
     .sort((a,b) => b.rating.total - a.rating.total || a.player[0].localeCompare(b.player[0]));
   $('stats-items').innerHTML = '<p class="results-method">Recent form covers up to 10 recorded IPL appearances. Ratings use 2022–26 match records and published IPL prices.</p>' +
     (rows.length ? rows.map(({player,rating}) => ratedPlayerRow(player,player[2],rating)).join('') :

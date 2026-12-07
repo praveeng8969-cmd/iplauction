@@ -2,7 +2,7 @@ import { auctionPlayers } from './players.js';
 import { experiencedPlayers } from './experienced.js';
 import { customPlayers } from './custom-players.js';
 import { rankedPlayers } from './ranked-players.js';
-import { activePlayers } from './active-players.js';
+import { activePlayers, adjustedActivePlayers } from './active-players.js';
 
 export const teams = [
   ['CHE','Chennai Super Kings','#f6c54d'], ['MUM','Mumbai Indians','#65a9ff'],
@@ -38,8 +38,10 @@ export const purse = 12000;
 export const maxSquad = 15;
 export const tradeLimit = 4;
 export const tradeLots = (first,second) => [first,second].filter(lot => lot !== undefined);
-export const players = activePlayers;
-export const currentPool = 'ipl-ranked-v2';
+export const players = adjustedActivePlayers;
+export const currentPool = 'ipl-ranked-v3';
+export const currentRatingVersion = 1;
+const activeRankedPool = 'ipl-ranked-v2';
 const formerRankedPool = 'ipl-ranked-v1';
 const customPool = 'ipl-custom-v1';
 export const categoryNames = {
@@ -48,8 +50,8 @@ export const categoryNames = {
   UFAST:'Uncapped fast bowler', USPIN:'Uncapped spinner'
 };
 export const playerCategory = player => categoryNames[player?.[7]] ?? player?.[2] ?? '';
-export const orderedPool = room => [currentPool,formerRankedPool,customPool,'ipl-experienced-v1'].includes(room.pool);
-const basePoolFor = room => room.pool === currentPool ? activePlayers : room.pool === formerRankedPool ? rankedPlayers : room.pool === customPool ? customPlayers : room.pool === 'ipl-experienced-v1' ? experiencedPlayers : room.pool === 'ipl-2026' ? auctionPlayers : legacyPlayers;
+export const orderedPool = room => [currentPool,activeRankedPool,formerRankedPool,customPool,'ipl-experienced-v1'].includes(room.pool);
+const basePoolFor = room => room.pool === currentPool ? players : room.pool === activeRankedPool ? activePlayers : room.pool === formerRankedPool ? rankedPlayers : room.pool === customPool ? customPlayers : room.pool === 'ipl-experienced-v1' ? experiencedPlayers : room.pool === 'ipl-2026' ? auctionPlayers : legacyPlayers;
 export const poolFor = room => room.guestPlayers?.length ? [...basePoolFor(room),...room.guestPlayers] : basePoolFor(room);
 export const lotCount = room => room.lotTotal ?? room.order?.length ?? poolFor(room).length;
 export const varietyBonus = 500;
@@ -95,7 +97,7 @@ function shuffleLots(pool) {
 
 // Stable sorting keeps the random order inside each source set.
 export function restoreSetOrder(room) {
-  if (![currentPool,formerRankedPool,customPool].includes(room.pool) || !room.order) return;
+  if (![currentPool,activeRankedPool,formerRankedPool,customPool].includes(room.pool) || !room.order) return;
   const pool = poolFor(room);
   room.order.sort((a,b) => pool[a][5].localeCompare(pool[b][5]));
 }
@@ -249,6 +251,7 @@ function startReauction(room,now) {
 
 export function finishAuction(room) {
   room.status = 'finished';
+  room.ratingVersion = currentRatingVersion;
   room.lead = null;
   room.nextAt = null;
   addEvent(room,{kind:'finish'});
