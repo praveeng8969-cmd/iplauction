@@ -4,7 +4,7 @@ import worker from '../dist/server/index.js';
 import { advance, balance, roster, bid as placeBid, currentPool, lotCount, makeRoom, nextBid, playerAt, players, squadLimit, teams } from '../public/game.js';
 
 import { gifCategories, featuredGifs, giphySearchResults } from '../public/gifs.js';
-import { bestXI, selectedXI, finalStandings, auctionHighlights, playerRating, playerRatingParts, iplMarketPrice } from '../public/scoring.js';
+import { bestXI, selectedXI, finalStandings, auctionHighlights, playerRating, playerRatingParts, iplMarketPrice, recentStatSummary } from '../public/scoring.js';
 
 const origin = 'http://localhost:4173';
 const env = {DB:localDatabase(),GUEST_SESSION_KEY:'local-integration-test-key'};
@@ -171,7 +171,6 @@ assert.equal((await (await call(fullPath+'/spectate',{cookie:lateViewer,data:{}}
 assert.equal((await (await call(fullPath,{cookie:outsider})).json()).spectator,true);
 
 
-assert.ok(players.some(player => player[0] === 'Andre Russell'));
 assert.ok(players.every(player => player[6]?.[0] > 0 && !player[7].startsWith('U')));
 assert.equal(new Set(players.map(player => player[0])).size,180);
 const clockRoom = makeRoom('900902','practice','CHE','Host',10000);
@@ -361,6 +360,53 @@ assert.equal(status.status,'finished');
 assert.deepEqual(status.confirmed,['CHE','MUM']);
 assert.equal((await action('kick',tradeHost,{team:'MUM'})).status,409);
 
+const bundleHost = await guest();
+const bundleGuest = await guest();
+const {room:bundleLobby} = await (await call('/api/rooms',{cookie:bundleHost,data:{
+  team:'CHE',name:'Bundle host',settings:{seconds:10,purse:12000,mystery:false,bonus:false,squad:13}
+}})).json();
+const bundlePath = '/api/rooms/' + bundleLobby.code;
+const bundleAction = (command,cookie,data={}) => call(bundlePath+'/'+command,{cookie,data});
+assert.equal((await bundleAction('join',bundleGuest,{team:'MUM',name:'Bundle guest'})).status,200);
+assert.equal((await bundleAction('start',bundleHost)).status,200);
+const bundleRow = await env.DB.prepare('SELECT state FROM rooms WHERE code = ?').bind(bundleLobby.code).first();
+const bundle = JSON.parse(bundleRow.state);
+bundle.status = 'review';
+bundle.results = [
+  {lot:0,team:'CHE',price:100},{lot:1,team:'CHE',price:150},
+  {lot:2,team:'MUM',price:300},{lot:3,team:'MUM',price:125}
+];
+const saveBundle = () => env.DB.prepare('UPDATE rooms SET state = ? WHERE code = ?')
+  .bind(JSON.stringify(bundle),bundleLobby.code).run();
+await saveBundle();
+assert.equal((await bundleAction('trade',bundleHost,{team:'MUM',take:2,take2:2})).status,400);
+let bundleOffer = (await (await bundleAction('trade',bundleHost,{team:'MUM',take:2,take2:3})).json()).room.trades[0];
+assert.equal((await bundleAction('tradeReply',bundleGuest,{id:bundleOffer.id,reply:'counter',give:0,give2:1})).status,400);
+assert.equal((await bundleAction('tradeReply',bundleGuest,{id:bundleOffer.id,reply:'counter',give:0})).status,200);
+let bundled = (await (await bundleAction('tradeReply',bundleHost,{id:bundleOffer.id,reply:'approve'})).json()).room;
+assert.deepEqual(roster(bundled,'CHE').map(x => x.lot),[1,2,3]);
+assert.deepEqual(roster(bundled,'MUM').map(x => x.lot),[0]);
+assert.equal(bundled.tradeCash.CHE,-325);
+assert.equal(bundled.tradeCounts.CHE,1);
+assert.equal(bundled.events[0].lot2,3);
+
+bundleOffer = (await (await bundleAction('trade',bundleHost,{team:'MUM',take:0})).json()).room.trades[0];
+assert.equal((await bundleAction('tradeReply',bundleGuest,{id:bundleOffer.id,reply:'counter',give:2,give2:3})).status,200);
+bundled = (await (await bundleAction('tradeReply',bundleHost,{id:bundleOffer.id,reply:'approve'})).json()).room;
+assert.deepEqual(roster(bundled,'CHE').map(x => x.lot),[0,1]);
+assert.deepEqual(roster(bundled,'MUM').map(x => x.lot),[2,3]);
+assert.equal(bundled.tradeCash.CHE,0);
+assert.equal(bundled.tradeCounts.CHE,2);
+assert.equal(bundled.events[0].otherLot2,3);
+assert.equal((await bundleAction('tradeReply',bundleHost,{id:bundleOffer.id,reply:'approve'})).status,409);
+
+bundle.results.push(...Array.from({length:11},(_,i) => ({lot:i+4,team:'CHE',price:30})));
+await saveBundle();
+bundleOffer = (await (await bundleAction('trade',bundleHost,{team:'MUM',take:2,take2:3})).json()).room.trades[0];
+const capCounter = await bundleAction('tradeReply',bundleGuest,{id:bundleOffer.id,reply:'counter',give:0});
+assert.equal(capCounter.status,409);
+assert.match((await capCounter.json()).error,/open squad slot/);
+
 const fastHost = await guest();
 const fastGuest = await guest();
 const fastOther = await guest();
@@ -489,6 +535,16 @@ assert.equal((await guestLotAction('bid',guestCookie,{lot:onStage.lot,amount:125
 const player = name => players.find(entry => entry[0] === name);
 const kohli = player('Virat Kohli');
 const bumrah = player('Jasprit Bumrah');
+assert.ok(players.every(entry => recentStatSummary(entry).startsWith('Recent IPL ·')));
+assert.match(recentStatSummary(kohli),/Last 10 matches.*runs.*SR/);
+assert.match(recentStatSummary(bumrah),/Last 10 matches.*wkts.*Econ/);
+assert.equal(recentStatSummary(['Virat Kohli','India','Batter',30,'VK','Guest lot',null,'GUEST']),
+  'Recent IPL form unavailable');
+const legacyRoom = {pool:'ipl-ranked-v1'};
+assert.ok(Array.from({length:lotCount(legacyRoom)},(_,lot) => playerAt(legacyRoom,lot)[0]).includes('MS Dhoni'));
+assert.equal(player('MS Dhoni'),undefined);
+assert.equal(player('Andre Russell'),undefined);
+assert.equal(player('Ravichandran Ashwin'),undefined);
 assert.equal(iplMarketPrice(kohli),2100);
 assert.equal(iplMarketPrice(bumrah),1800);
 assert.ok(playerRating(kohli) > playerRating([...kohli.slice(0,6),[35,85,95,19,0,0,0]]));
@@ -557,4 +613,4 @@ assert.equal(image.headers.get('content-type'),'image/png');
 assert.deepEqual(new Uint8Array(await image.arrayBuffer()),png);
 assert.equal((await call(mediaPath+'/stickers/'+imageId,{cookie:outsider})).status,403);
 console.log('Passed 180-player pool, shuffle within scheduled sets, counter-bid timing, sale and value awards, squad cap and XI scoring.');
-console.log('Passed guest sessions, room capacity, chat and private sticker uploads, bid concurrency, unsold replay, two-step trade approvals, kicking and confirmed XI plus Impact scoring.');
+console.log('Passed guest sessions, room capacity, chat and private sticker uploads, bid concurrency, unsold replay, one-for-one and two-for-one trade approvals, kicking and confirmed XI plus Impact scoring.');

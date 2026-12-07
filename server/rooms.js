@@ -1,6 +1,6 @@
 import { selectedXI } from '../public/scoring.js';
 import { giphyIdPattern, stickers } from '../public/stickers.js';
-import { duration, teams, poolFor, lotCount, orderedPool, playerAt, lotBase, mysteryLot, makeRoom, restoreSetOrder, startLot, addEvent, bid, advance, balance, roster, squadLimit, maxSquad, tradeLimit, finishAuction, requestFinish, canRequestFinish, canTrade, queueGuestPlayer, hasOpenBid } from '../public/game.js';
+import { duration, teams, poolFor, lotCount, orderedPool, playerAt, lotBase, mysteryLot, makeRoom, restoreSetOrder, startLot, addEvent, bid, advance, balance, roster, squadLimit, maxSquad, tradeLimit, tradeLots, finishAuction, requestFinish, canRequestFinish, canTrade, queueGuestPlayer, hasOpenBid } from '../public/game.js';
 
 export const roomCode = /^\d{6}$/;
 export const defaults = {seconds:duration / 1000,purse:12000,mystery:false,bonus:true,squad:maxSquad};
@@ -134,10 +134,10 @@ function tradeChange(room,team,command,data) {
   const proposed = command === 'trade';
   const countering = existing?.stage === 'request' && existing.to === team && data.reply === 'counter';
   const approving = existing?.stage === 'counter' && existing.from === team && data.reply === 'approve';
-  const offer = proposed ? {from:team,to:data.team,take:data.take,stage:'request'} :
-    countering ? {...existing,give:data.give,stage:'counter'} : approving ? existing : null;
+  const offer = proposed ? {from:team,to:data.team,take:data.take,take2:data.take2,stage:'request'} :
+    countering ? {...existing,give:data.give,give2:data.give2,stage:'counter'} : approving ? existing : null;
   if (!offer) return error('Trade request is unavailable or awaiting the other manager.',409);
-  const {from,to,give,take} = offer;
+  const {from,to,give,give2,take,take2} = offer;
   if (!knownTeam(to) || !Object.hasOwn(room.members,to) || !Object.hasOwn(room.members,from) || from === to) {
     return error('Choose another active franchise.');
   }
@@ -145,20 +145,40 @@ function tradeChange(room,team,command,data) {
   if ((counts[from] ?? 0) >= tradeLimit || (counts[to] ?? 0) >= tradeLimit) {
     return error(`Each franchise can complete up to ${tradeLimit} trades.`,409);
   }
-  const incoming = roster(room,to).find(entry => entry.lot === take);
-  if (!incoming) return error('The requested player is no longer available.',409);
+  const inLots = tradeLots(take,take2);
+  const outLots = tradeLots(give,give2);
+  if (!Number.isInteger(take) || (!proposed && !Number.isInteger(give)) ||
+      new Set(inLots).size !== inLots.length || new Set(outLots).size !== outLots.length ||
+      inLots.length + outLots.length > 3) {
+    return error('Choose distinct players for a one-for-one or two-for-one trade.');
+  }
+  const fromSquad = roster(room,from);
+  const toSquad = roster(room,to);
+  const incoming = inLots.map(lot => toSquad.find(entry => entry.lot === lot));
+  if (incoming.some(entry => !entry)) return error('A requested player is no longer available.',409);
   if (proposed) {
-    if (!roster(room,from).length) return error('Sign a player before requesting a trade.',409);
+    if (!fromSquad.length) return error('Sign a player before requesting a trade.',409);
     if (offers.some(item => item.from === from)) return error('Cancel your open request before making another.',409);
     room.trades = [...offers,{...offer,id:crypto.randomUUID()}];
     return true;
   }
-  const outgoing = roster(room,from).find(entry => entry.lot === give);
-  if (!outgoing) return error('The player requested in return is no longer available.',409);
-  const cash = incoming.price - outgoing.price;
+  const outgoing = outLots.map(lot => fromSquad.find(entry => entry.lot === lot));
+  if (outgoing.some(entry => !entry)) return error('A player requested in return is no longer available.',409);
+  const change = incoming.length - outgoing.length;
+  if (change !== 0) {
+    const receivesExtra = change > 0 ? from : to;
+    const size = change > 0 ? fromSquad.length : toSquad.length;
+    const pendingWin = Number(hasOpenBid(room) && room.lead === receivesExtra);
+    if (size + 1 + pendingWin > squadLimit(room)) {
+      return error('The franchise receiving two players needs an open squad slot, including room for any leading bid.',409);
+    }
+  }
+  const cash = incoming.reduce((total,entry) => total + entry.price,0) -
+    outgoing.reduce((total,entry) => total + entry.price,0);
   const next = {
     ...room,
-    tradeOwners:{...room.tradeOwners,[give]:to,[take]:from},
+    tradeOwners:{...room.tradeOwners,...Object.fromEntries(
+      [...outLots.map(lot => [lot,to]),...inLots.map(lot => [lot,from])])},
     tradeCash:{...room.tradeCash,[from]:(room.tradeCash?.[from] ?? 0)-cash,[to]:(room.tradeCash?.[to] ?? 0)+cash}
   };
   const canAfford = id => balance(next,id) >= (hasOpenBid(room) && room.lead === id ? room.price : 0);
@@ -173,9 +193,10 @@ function tradeChange(room,team,command,data) {
   Object.assign(room,{tradeOwners:next.tradeOwners,tradeCash:next.tradeCash,
     tradeCounts:{...counts,[from]:(counts[from] ?? 0)+1,[to]:(counts[to] ?? 0)+1}});
   if (room.status === 'review') resetConfirmations(room);
-  room.trades = offers.filter(item => ![give,take].includes(item.give) && ![give,take].includes(item.take) &&
+  const moved = new Set([...outLots,...inLots]);
+  room.trades = offers.filter(item => ![item.give,item.give2,item.take,item.take2].some(lot => moved.has(lot)) &&
     (room.tradeCounts[item.from] ?? 0) < tradeLimit && (room.tradeCounts[item.to] ?? 0) < tradeLimit);
-  addEvent(room,{kind:'trade',team:from,with:to,lot:take,otherLot:give,price:cash});
+  addEvent(room,{kind:'trade',team:from,with:to,lot:take,lot2:take2,otherLot:give,otherLot2:give2,price:cash});
   return true;
 }
 

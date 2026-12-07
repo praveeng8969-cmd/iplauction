@@ -1,8 +1,8 @@
-import { teams, poolFor, lotCount, lotSet, playerCategory, duration, lotDuration, lotBase, mysteryLot, playerAt, squadLimit, tradeLimit, canTrade, canRequestFinish, earnedBonus, format, makeRoom, balance, roster, nextBid, bid, advance, practiceBid } from './game.js';
+import { teams, poolFor, lotCount, lotSet, playerCategory, duration, lotDuration, lotBase, mysteryLot, playerAt, squadLimit, tradeLimit, tradeLots, canTrade, canRequestFinish, earnedBonus, format, makeRoom, balance, roster, nextBid, bid, advance, practiceBid } from './game.js';
 import { onlineRooms } from './rooms.js';
 import { giphyIdPattern, stickers, stickerLimit } from './stickers.js';
 import { featuredGifs, gifCategories, separateGifPacks, gifMedia, giphySearchResults } from './gifs.js';
-import { finalStandings, selectedXI, statSummary, playerRatingParts, auctionHighlights } from './scoring.js';
+import { finalStandings, selectedXI, statSummary, recentStatSummary, playerRatingParts, auctionHighlights } from './scoring.js';
 
 const $ = id => document.getElementById(id);
 const gavel = '<path d="m8 13 5-5m-7 2 6-6 3 3-6 6zm5 5 6-6 3 3-6 6zm4 0 6 6M3 21h9"/>';
@@ -260,7 +260,7 @@ function feedItem(entry) {
     reauction: ['Unsold round','Previously unsold players return once'],
     review: ['Bidding complete','Trade players and confirm your squads'],
     trade: [team?.[1] + ' trades with ' + teamById[entry.with]?.[1],
-      (playerAt(room,entry.otherLot)?.[0] ?? '') + ' ↔ ' + player + (entry.price ? ' · ' + format(Math.abs(entry.price)) + ' in cash' : '')],
+      tradeNames(entry.otherLot,entry.otherLot2) + ' ↔ ' + tradeNames(entry.lot,entry.lot2) + (entry.price ? ' · ' + format(Math.abs(entry.price)) + ' in cash' : '')],
     finish: ['Auction complete','Results unlocked']
   }[entry.kind];
   return '<div class="feed-row"' + (team ? ' ' + color(team) : '') + '><span class="mark">' +
@@ -441,9 +441,13 @@ function closeTradeShowcase() {
   if (dialog.open) dialog.close();
 }
 
-function tradePlayerCard(team,player,caption) {
+function tradeNames(first,second) {
+  return tradeLots(first,second).map(lot => playerAt(room,lot)?.[0] ?? 'Player').join(' + ');
+}
+
+function tradePlayerCard(team,names,caption) {
   return '<div class="trade-player-card" ' + color(team) + '>' + crest(team) + '<div><small>' + caption +
-    '</small><strong>' + (player?.[0] ?? 'Player') + '</strong><span>' + team[1] + '</span></div></div>';
+    '</small><strong>' + names + '</strong><span>' + team[1] + '</span></div></div>';
 }
 
 function showCompletedTrade(entry) {
@@ -457,9 +461,9 @@ function showCompletedTrade(entry) {
   dialog.style.setProperty('--trade-to',to[2]);
   $('trade-showcase-content').innerHTML = '<div class="trade-burst" aria-hidden="true"></div>' +
     '<div class="trade-showcase-copy"><span class="trade-confirm-mark" aria-hidden="true">✓</span><h2>Trade complete</h2>' +
-    '<div class="trade-matchup">' + tradePlayerCard(from,playerAt(room,entry.lot),'Receives') +
+    '<div class="trade-matchup">' + tradePlayerCard(from,tradeNames(entry.lot,entry.lot2),'Receives') +
     '<span class="trade-swap-symbol" aria-hidden="true">⇄</span>' +
-    tradePlayerCard(to,playerAt(room,entry.otherLot),'Receives') + '</div><p>' +
+    tradePlayerCard(to,tradeNames(entry.otherLot,entry.otherLot2),'Receives') + '</div><p>' +
     tradeCashLabel(entry.price,entry.team,entry.with) + '</p></div>';
   if ($('trades-dialog').open && [entry.team,entry.with].includes(myId)) dialog.showModal();
   else dialog.show();
@@ -542,7 +546,8 @@ function renderReport(view = report) {
 
 function ratedPlayerRow(player, duty, rating, salePrice = '') {
   return '<div class="lineup-row rated-player"><div><strong>' + player[0] + '</strong><small>' + duty +
-    ' · ' + statSummary(player) + '</small><small>Performance ' + rating.performance.toFixed(2) +
+    ' · ' + statSummary(player) + '</small><small>' + recentStatSummary(player) +
+    '</small><small>Performance ' + rating.performance.toFixed(2) +
     '/5 · Track record ' + rating.trackRecord.toFixed(2) + '/2.5 · Demand ' + rating.demand.toFixed(2) +
     '/2.5</small></div><b>' + rating.total.toFixed(2) + '/10' + (rating.provisional ? '<small>Provisional</small>' : '') +
     (salePrice ? '<small>' + salePrice + '</small>' : '') + '</b></div>';
@@ -554,7 +559,7 @@ function renderRatingList() {
   const rows = poolFor(room).filter(player => player[0].toLowerCase().includes(query))
     .map(player => ({player,rating:playerRatingParts(player)}))
     .sort((a,b) => b.rating.total - a.rating.total || a.player[0].localeCompare(b.player[0]));
-  $('stats-items').innerHTML = '<p class="results-method">IPL match records from 2022–26. Published IPL prices are used as a proxy for demand.</p>' +
+  $('stats-items').innerHTML = '<p class="results-method">Recent form covers up to 10 recorded IPL appearances. Ratings use 2022–26 match records and published IPL prices.</p>' +
     (rows.length ? rows.map(({player,rating}) => ratedPlayerRow(player,player[2],rating)).join('') :
       '<p class="empty">No players match your search.</p>');
 }
@@ -943,13 +948,17 @@ function playerOptions(id) {
 
 function syncTradeForm() {
   const form = $('trade-form');
-  const {team,take} = form.elements;
-  setTradeOptions(take,'Choose player',playerOptions(team.value));
+  const {team,take,take2} = form.elements;
+  const options = playerOptions(team.value);
+  setTradeOptions(take,'Choose player',options);
+  const secondary = take.value ? options.filter(([,lot]) => String(lot) !== take.value) : [];
+  setTradeOptions(take2,'No second player',secondary);
+  take2.disabled = !secondary.length;
   form.querySelector('button[type=submit]').disabled = !take.value;
 }
 
 function tradeCashLabel(cash,from,to) {
-  return cash === 0 ? 'Equal winning bids. No cash needed.' :
+  return cash === 0 ? 'Equal total winning bids. No cash needed.' :
     franchiseCodes[cash > 0 ? from : to] + ' pays ' + format(Math.abs(cash)) + ' from the purse.';
 }
 
@@ -971,7 +980,7 @@ function renderTrades() {
     count >= tradeLimit ? 'You have used all your trades.' :
     hasOffer ? 'You have an open request. Cancel it to make another.' :
     !yourSquad.length || !partners.length ? 'A swap needs one signed player from each franchise.' :
-    'Request a player, then approve the return player chosen by the other manager.';
+    'Request one or two players. The other manager chooses the return, then you approve the trade.';
   $('trades-status').textContent = joined ? count + ' of ' + tradeLimit + ' trades used. ' + status :
     shared() && !myId ? 'Spectators can watch trades on the auction floor.' :
     'Create or join an auction room to trade players with another franchise.';
@@ -985,7 +994,7 @@ function renderTrades() {
     offers.filter(offer => offer.to === myId && offer.stage === 'request').map(offer => playerOptions(offer.from))]);
   if (offersKey === tradeOffersKey) return;
   tradeOffersKey = offersKey;
-  $('trade-offers').replaceChildren(...offers.map(({id,from,to,give,take,cash,stage}) => {
+  $('trade-offers').replaceChildren(...offers.map(({id,from,to,give,give2,take,take2,cash,stage}) => {
     const received = to === myId;
     const countered = stage === 'counter';
     const row = document.createElement('div');
@@ -995,20 +1004,20 @@ function renderTrades() {
       countered ? 'Counteroffer from ' + franchiseCodes[to] : 'Waiting for ' + franchiseCodes[to];
     const details = document.createElement('div');
     details.className = 'trade-matchup';
-    details.innerHTML = tradePlayerCard(teamById[from],playerAt(room,take),'Requests') +
+    details.innerHTML = tradePlayerCard(teamById[from],tradeNames(take,take2),'Requests') +
       (countered ? '<span class="trade-swap-symbol" aria-hidden="true">⇄</span>' +
-        tradePlayerCard(teamById[to],playerAt(room,give),'Requests') : '');
+        tradePlayerCard(teamById[to],tradeNames(give,give2),'Requests') : '');
     row.dataset.stage = stage;
     row.append(title,details);
 
-    function addReply(reply,label,giveValue) {
+    function addReply(reply,label,details) {
       const button = document.createElement('button');
       button.type = 'button';
       button.className = reply === 'approve' || reply === 'counter' ? 'primary' : 'secondary';
       button.textContent = label;
       button.onclick = async () => {
         button.disabled = true;
-        if (await online.command('tradeReply',{id,reply,give:giveValue?.()})) {
+        if (await online.command('tradeReply',{id,reply,...details?.()})) {
           if (reply === 'approve') notify('Trade completed.');
           if (reply === 'counter') notify('Counteroffer sent for final approval.');
         }
@@ -1036,16 +1045,36 @@ function renderTrades() {
       const select = document.createElement('select');
       setTradeOptions(select,'Choose player',playerOptions(from));
       label.append(select);
+      row.append(label);
+      const second = document.createElement('select');
+      if (take2 === undefined && select.options.length > 2) {
+        const secondLabel = document.createElement('label');
+        secondLabel.className = 'lineup-field';
+        secondLabel.textContent = 'Second player in return (optional)';
+        secondLabel.append(second);
+        row.append(secondLabel);
+      }
       const summary = document.createElement('p');
-      row.append(label,summary);
-      const send = addReply('counter','Approve and counter',() => Number(select.value));
-      send.disabled = true;
-      select.onchange = () => {
-        const selected = roster(room,from).find(({lot}) => String(lot) === select.value);
-        const requested = roster(room,to).find(({lot}) => lot === take);
-        send.disabled = !selected || !requested;
-        summary.textContent = send.disabled ? '' : tradeCashLabel(requested.price-selected.price,from,to);
+      row.append(summary);
+      const send = addReply('counter','Approve and counter',() => ({
+        give:Number(select.value),give2:second.value ? Number(second.value) : undefined
+      }));
+      const update = () => {
+        const extra = select.value ? playerOptions(from).filter(([,lot]) => String(lot) !== select.value) : [];
+        setTradeOptions(second,'No second player',extra);
+        second.disabled = !extra.length;
+        const fromSquad = roster(room,from);
+        const toSquad = roster(room,to);
+        const selected = [select.value,second.value].filter(Boolean).map(value =>
+          fromSquad.find(({lot}) => String(lot) === value));
+        const requested = tradeLots(take,take2).map(id => toSquad.find(({lot}) => lot === id));
+        send.disabled = !select.value || selected.some(entry => !entry) || requested.some(entry => !entry);
+        summary.textContent = send.disabled ? '' : tradeCashLabel(
+          requested.reduce((sum,entry) => sum + entry.price,0) -
+          selected.reduce((sum,entry) => sum + entry.price,0),from,to);
       };
+      select.onchange = second.onchange = update;
+      update();
     }
     addReply(received ? 'decline' : 'cancel',received ? 'Decline' : 'Cancel request');
     return row;
@@ -1387,9 +1416,9 @@ $('trades-open').onclick = $('home-trades').onclick = () => openRoomDialog('trad
 $('trade-form').onchange = syncTradeForm;
 $('trade-form').onsubmit = async event => {
   event.preventDefault();
-  const {team,take} = event.currentTarget.elements;
+  const {team,take,take2} = event.currentTarget.elements;
   event.submitter.disabled = true;
-  if (await online.command('trade',{team:team.value,take:Number(take.value)})) {
+  if (await online.command('trade',{team:team.value,take:Number(take.value),take2:take2.value ? Number(take2.value) : undefined})) {
     notify('Trade request sent.');
   }
   syncTradeForm();

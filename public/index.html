@@ -192,7 +192,8 @@
   <form id="trade-form" class="trade-form" hidden>
     <label>Trade with<select name="team" required></select></label>
     <label>Request from their squad<select name="take" required></select></label>
-    <button class="primary" type="submit">Request player</button>
+    <label>Request a second player <small>(optional)</small><select name="take2" disabled></select></label>
+    <button class="primary" type="submit">Send trade request</button>
   </form>
   <div id="trade-offers"></div>
   <p class="dialog-message" data-room-message role="status"></p>

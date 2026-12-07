@@ -1,6 +1,7 @@
 import { playerAt, playerCategory, roleGroup, roster, teams } from './game.js';
 
 import { marketValues } from './market-values.js';
+import { recentForm } from './recent-form.js';
 
 const clamp = (value,min,max) => Math.max(min,Math.min(max,value));
 const scale = (value,low,high) => clamp((value - low) / (high - low),0,1);
@@ -61,6 +62,19 @@ export function statSummary(player) {
   if (balls) performance.push(runs + ' runs' + (outs ? ' · Avg ' + (runs/outs).toFixed(1) : '') + ' · SR ' + (100*runs/balls).toFixed(1));
   if (legal) performance.push(wickets + ' wkts · Econ ' + (6*conceded/legal).toFixed(1));
   return [matches + (matches === 1 ? ' match' : ' matches'),...performance].join(' · ');
+}
+
+export function recentStatSummary(player) {
+  const sample = player[7] === 'GUEST' ? null : recentForm[playerKey(player[0])];
+  if (!sample) return 'Recent IPL form unavailable';
+  const [start,end,matches,runs,balls,outs,wickets,legal,conceded] = sample;
+  const stats = [(matches === 1 ? '1 match' : 'Last ' + matches + ' matches'),
+    start === end ? end : start + ' to ' + end];
+  if (balls) stats.push(runs + ' runs' + (outs ? ' · Avg ' + (runs/outs).toFixed(1) : ' · No dismissals') +
+    ' · SR ' + (100*runs/balls).toFixed(1));
+  if (legal) stats.push(wickets + ' wkts · Econ ' + (6*conceded/legal).toFixed(1));
+  if (!balls && !legal) stats.push('No batting or bowling figures');
+  return 'Recent IPL · ' + stats.join(' · ');
 }
 
 // Marquee and common all-rounder listings may omit a bowling style.
